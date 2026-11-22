@@ -256,96 +256,32 @@ window.Journal = (() => {
  return{init,open,purge,get key(){return key;},get route(){return routeKey();},markup};
 })();
 
-const SeasonLab=(()=>{
- let stage,canvas,ctx,base,observer,resize,frame=0,lastFrame=0,holes=[],season='off',strength=65,visible=true,disposed=true,reduced,watchVisibility,watchReduced,feedback;
- const seasons={spring:'Jaro',summer:'Léto',autumn:'Podzim',winter:'Zima',off:'Bez efektu'};
- const currentSeason=()=>{const month=Number(new Intl.DateTimeFormat('en',{month:'numeric',timeZone:'Europe/Prague'}).format(new Date()));return month>=3&&month<=5?'spring':month>=6&&month<=8?'summer':month>=9&&month<=11?'autumn':'winter';};
- const noise=i=>{const x=Math.sin(i*91.37+12.91)*43758.54;return x-Math.floor(x);};
- function stop(){cancelAnimationFrame(frame);frame=0;}
- function dispose(){disposed=true;stop();observer?.disconnect();resize?.disconnect();if(watchVisibility)document.removeEventListener('visibilitychange',watchVisibility);if(watchReduced)reduced?.removeEventListener('change',watchReduced);stage=null;canvas=null;ctx=null;base=null;holes=[];}
- function drawFrost(){
-  if(!base)return;const c=base.getContext('2d'),w=base.width,h=base.height,level=strength/100;c.clearRect(0,0,w,h);
-  const veil=c.createRadialGradient(w/2,h/2,Math.min(w,h)*.1,w/2,h/2,Math.max(w,h)*.6);veil.addColorStop(0,'rgba(206,230,240,'+(.06*level)+')');veil.addColorStop(.6,'rgba(211,234,244,'+(.24*level)+')');veil.addColorStop(1,'rgba(231,246,252,'+(.88*level)+')');c.fillStyle=veil;c.fillRect(0,0,w,h);
-  c.strokeStyle='rgba(226,246,255,'+(.65*level)+')';c.lineWidth=1;
-  for(let i=0;i<100;i++){const side=i%4,t=noise(i+4),x=side<2?t*w:side===2?noise(i+2)*w*.2:w-noise(i+2)*w*.2,y=side<2?(side===0?noise(i+9)*h*.2:h-noise(i+9)*h*.2):t*h,size=9+noise(i+19)*40;
-   c.save();c.translate(x,y);c.rotate(noise(i+17)*Math.PI);for(let arm=0;arm<6;arm++){c.rotate(Math.PI/3);c.beginPath();c.moveTo(0,0);c.lineTo(0,size);for(let j=1;j<=3;j++){const v=size*j/4;c.moveTo(0,v);c.lineTo(-size*.18,v-size*.18);c.moveTo(0,v);c.lineTo(size*.18,v-size*.18);}c.stroke();}c.restore();
-  }
- }
- function fit(){if(disposed||!stage)return;const r=stage.getBoundingClientRect();canvas.width=Math.max(1,Math.round(Math.min(r.width,1200)));canvas.height=Math.max(1,Math.round(canvas.width*r.height/r.width));base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;drawFrost();stop();paint(performance.now());}
- function paint(time){
-  if(frame)cancelAnimationFrame(frame);frame=0;if(disposed||!visible||document.hidden||!ctx)return;
-  const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
-  if(season==='winter'){
-   ctx.drawImage(base,0,0);holes=holes.filter(p=>time-p.time<14000);ctx.globalCompositeOperation='destination-out';
-   for(const p of holes){const opacity=Math.min(1,(14000-(time-p.time))/6500),r=Math.min(w,h)*.2,g=ctx.createRadialGradient(p.x*w,p.y*h,0,p.x*w,p.y*h,r);g.addColorStop(0,'rgba(0,0,0,'+opacity+')');g.addColorStop(.55,'rgba(0,0,0,'+opacity*.95+')');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(p.x*w-r,p.y*h-r,r*2,r*2);}
-   ctx.globalCompositeOperation='source-over';
-  }else if(season!=='off'){
-   const count=season==='autumn'?Math.ceil(3+strength/17):Math.ceil(5+strength/10),mobile=stage.clientWidth<600,n=mobile?Math.min(count,4):count;
-   for(let i=0;i<n;i++){const phase=reduced.matches?noise(i+4):(time/1000*(season==='autumn'?.025:.012)+noise(i+4))%1,x=(noise(i+1)+Math.sin(phase*6+i)*.065)*w,y=phase*(h+70)-35;ctx.save();ctx.translate(x,y);ctx.rotate(i+phase*4);if(season==='autumn'){const size=9+noise(i+6)*8;ctx.fillStyle=['#c68d45','#b76532','#d6ae65'][i%3];ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(0,-size);ctx.bezierCurveTo(size*1.2,-size*.5,size,size,0,size);ctx.bezierCurveTo(-size,size,-size*.9,-size*.5,0,-size);ctx.fill();ctx.strokeStyle='#633e2a';ctx.beginPath();ctx.moveTo(0,-size*.7);ctx.lineTo(0,size*1.3);ctx.stroke();}else{ctx.globalAlpha=.15+strength/250;ctx.fillStyle=season==='spring'?'#c8d9a6':'#efc880';ctx.beginPath();ctx.ellipse(0,0,season==='spring'?5:1.5,season==='spring'?2:1.5,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
-  }
-  if(!reduced.matches&&season!=='off'&&(season!=='winter'||holes.length))schedule();
- }
- function schedule(){if(frame||disposed||!visible||document.hidden)return;frame=requestAnimationFrame(time=>{frame=0;if(time-lastFrame<40){schedule();return;}lastFrame=time;paint(time);});}
- function change(value){season=value==='auto'?currentSeason():value;holes=[];stage.dataset.season=season;feedback.textContent=season==='winter'?'Přejeď myší nebo se dotkni skla. Vyčištěná stopa později znovu namrzne.':season==='off'?'Sezónní vzhled je vypnutý.':'Tvoje atmosféra: '+seasons[season]+'.';stop();paint(performance.now());}
- async function open(container){
-  dispose();if(!identity||!container.isConnected||identity.restricted)return;
-  disposed=false;season='off';strength=65;visible=true;reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  container.innerHTML='<div class="section-heading"><h2>Sezónní laboratoř</h2><span class="status-pill">JEN TVŮJ NÁHLED</span></div><p class="web-muted">Zkoušej atmosféru přímo na skle kroniky. Ostatním hráčům se vzhled nemění.</p><div class="season-controls"><label>Roční období<select class="season-choice"><option value="off">Bez efektu</option><option value="auto">Podle aktuálního období</option><option value="spring">Jaro</option><option value="summer">Léto</option><option value="autumn">Podzim</option><option value="winter">Zima · zamrzlé sklo</option></select></label><label>Síla efektu <output class="season-level">65 %</output><input class="season-strength" type="range" min="10" max="100" value="65"></label><button class="web-button frost-reset" type="button">Obnovit námrazu</button><button class="web-button season-off" type="button">Vypnout náhled</button></div><section class="season-stage" data-season="off" aria-label="Náhled sezónní atmosféry"><div class="season-landscape" aria-hidden="true"></div><div class="season-sunlight" aria-hidden="true"></div><div class="season-preview-copy"><span class="eyebrow">ŠEST OSUDŮ · JEDEN HORIZONT</span><h3>Příběhy pod<br>stejným nebem.</h3><p class="season-greeting">Tvoje kronika. Tvoje atmosféra.</p><button type="button" class="web-button season-click-test">Zkusit tlačítko ↗</button><span class="season-click-result" role="status"></span></div><canvas class="season-canvas" aria-hidden="true"></canvas></section><p class="season-feedback" role="status"></p>';
-  container.querySelector('h2').textContent='Tvoje roční období';container.querySelector('.status-pill').textContent='VZHLED PRO TEBE';container.querySelector('.web-muted').textContent='Období se mění automaticky podle kalendáře. Tady si můžeš zvolit vlastní atmosféru, její sílu nebo efekty vypnout. Volba platí pro celý web v tomto prohlížeči.';
-  stage=container.querySelector('.season-stage');canvas=stage.querySelector('canvas');ctx=canvas.getContext('2d');feedback=container.querySelector('.season-feedback');
-  const greetings={spring:'Ráno voní novým začátkem.',summer:'Slunce zlátne nad cestami kroniky.',autumn:'Za okny padá listí. Tvůj příběh pokračuje.',winter:'Za zamrzlým sklem příběhy neutichají.',off:'Tvoje kronika. Tvoje atmosféra.'};
-  const choose=value=>{container.querySelector('select').value=value;change(value);stage.querySelector('.season-greeting').textContent=greetings[season];SeasonAtmosphere.configure(value,strength);};
-  container.querySelector('select').onchange=event=>choose(event.target.value);
-  container.querySelector('.season-strength').oninput=event=>{strength=Number(event.target.value);container.querySelector('output').textContent=strength+' %';drawFrost();stop();paint(performance.now());SeasonAtmosphere.configure(container.querySelector('select').value,strength);};
-  container.querySelector('.frost-reset').onclick=()=>choose('winter');container.querySelector('.season-off').onclick=()=>choose('off');
-  stage.querySelector('.season-click-test').onclick=()=>stage.querySelector('.season-click-result').textContent='Klikání funguje i přes námrazu.';
-  const melt=event=>{if(season!=='winter')return;const r=stage.getBoundingClientRect(),p={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height,time:performance.now()},last=holes.at(-1);if(last&&Math.hypot((last.x-p.x)*r.width,(last.y-p.y)*r.height)<9)return;holes.push(p);if(holes.length>100)holes.shift();paint(p.time);};stage.addEventListener('pointermove',melt,{passive:true});stage.addEventListener('pointerdown',melt,{passive:true});
-  observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)paint(performance.now());else stop();});observer.observe(stage);resize=new ResizeObserver(fit);resize.observe(stage);watchVisibility=()=>{if(document.hidden)stop();else if(visible)paint(performance.now());};document.addEventListener('visibilitychange',watchVisibility);watchReduced=()=>{stop();paint(performance.now());};reduced.addEventListener('change',watchReduced);
-  strength=SeasonAtmosphere.strength;container.querySelector('.season-strength').value=strength;container.querySelector('output').textContent=strength+' %';fit();choose(SeasonAtmosphere.mode);
- }
- return{open:async(container)=>{await open(container);Holiday.controls(container);},dispose};
-})();
-
-// Public, viewport-sized atmosphere. It contains no account data and never
-// intercepts input. Only this browser's preference is saved, not other players'.
+// The same renderer powers the personal portal and the isolated preview.
+const SeasonLab={open:container=>WeatherStudio.open(container,{personal:true}),dispose(){}};
 const SeasonAtmosphere=(()=>{
- const modes=['auto','off','spring','summer','autumn','winter'];
- let suspended=false,festive=false;
- let host,canvas,ctx,ice,frame=0,lastFrame=0,holes=[],mode='auto',strength=45,season='off',reduced;
+ let surface=null,account='',prefs=null,resolved='off',resolvedAt=0,signature='',suspended=false,festive=false,timer=0,controller=null,request=0;
  const current=()=>{const m=Number(new Intl.DateTimeFormat('en',{month:'numeric',timeZone:'Europe/Prague'}).format(new Date()));return m>=3&&m<=5?'spring':m>=6&&m<=8?'summer':m>=9&&m<=11?'autumn':'winter';};
- const noise=i=>{const n=Math.sin(i*83.71+9)*43758.54;return n-Math.floor(n);};
- function stop(){cancelAnimationFrame(frame);frame=0;}
- function frost(){
-  if(!ice)return;const c=ice.getContext('2d'),w=ice.width,h=ice.height,s=strength/100;c.clearRect(0,0,w,h);
-  const veil=c.createRadialGradient(w/2,h/2,Math.min(w,h)*.25,w/2,h/2,Math.max(w,h)*.64);veil.addColorStop(0,'rgba(214,237,251,0)');veil.addColorStop(.55,'rgba(214,237,251,'+s*.04+')');veil.addColorStop(1,'rgba(230,245,255,'+s*.8+')');c.fillStyle=veil;c.fillRect(0,0,w,h);c.strokeStyle='rgba(223,243,255,'+s*.65+')';c.lineWidth=.8;
-  for(let i=0;i<70;i++){const side=i%4,x=side<2?noise(i+4)*w:side===2?noise(i+3)*w*.06:w-noise(i+3)*w*.06,y=side<2?(side===0?noise(i+9)*h*.07:h-noise(i+9)*h*.07):noise(i+4)*h,size=10+noise(i+12)*32;c.save();c.translate(x,y);c.rotate(noise(i)*6);for(let a=0;a<6;a++){c.rotate(Math.PI/3);c.beginPath();c.moveTo(0,0);c.lineTo(0,size);for(let j=1;j<=3;j++){const v=size*j/4;c.moveTo(0,v);c.lineTo(-size*.18,v-size*.18);c.moveTo(0,v);c.lineTo(size*.18,v-size*.18);}c.stroke();}c.restore();}
+ const key=()=> 'nh-weather-player:'+account;
+ function defaults(){return{source:'season',mode:current(),strength:45,interactive:true,simple:false,caps:true,drips:true,garland:true,wreath:true,ribbons:true,snow:true,christmas:false,holidayEnabled:true,sounds:false,city:null};}
+ function clean(data){const base=defaults();if(!data||typeof data!=='object')return base;const p={...base};if(['manual','season','city'].includes(data.source))p.source=data.source;if(['spring','summer','autumn','winter','rain','off'].includes(data.mode))p.mode=data.mode;p.strength=Math.min(100,Math.max(10,Number(data.strength)||45));for(const f of ['interactive','simple','caps','drips','garland','wreath','ribbons','snow','christmas','holidayEnabled','sounds'])if(typeof data[f]==='boolean')p[f]=data[f];if(data.city&&typeof data.city.name==='string'&&data.city.name.length<=250&&Number.isFinite(data.city.latitude)&&Math.abs(data.city.latitude)<=90&&Number.isFinite(data.city.longitude)&&Math.abs(data.city.longitude)<=180)p.city={name:data.city.name,latitude:Number(data.city.latitude.toFixed(2)),longitude:Number(data.city.longitude.toFixed(2))};if(p.source==='manual'&&p.mode!=='winter'||p.source==='city')p.christmas=false;return p;}
+ function load(){let data;try{data=JSON.parse(localStorage.getItem(key()));if(!data){const old=JSON.parse(localStorage.getItem('nh-season'));data=old?{source:old.mode==='auto'?'season':'manual',mode:old.mode,strength:old.strength}:null;}prefs=clean(data);if(localStorage.getItem('nh-holiday')==='off')prefs.holidayEnabled=false;}catch{prefs=defaults();}prefs.sounds=false;}
+ function blocked(){return !identity||identity.restricted||suspended||/^#manage(?:\/|$)/.test(location.hash)||/^#seasons(?:\/|$)/.test(location.hash);}
+ function effective(){if(blocked()||!prefs)return'off';const selected=prefs.source==='season'?current():prefs.source==='city'?(Date.now()-resolvedAt<45*60000?resolved:'off'):prefs.mode;return festive&&prefs.snow&&prefs.source!=='city'&&selected!=='off'?'winter':selected;}
+ function apply(){if(!surface)return;const mode=effective(),next=JSON.stringify([mode,prefs,festive,account]);document.documentElement.dataset.season=mode;document.body.classList.toggle('weather-quiet',!!prefs?.simple||matchMedia('(prefers-reduced-motion: reduce)').matches);if(next!==signature){signature=next;surface.configure({...defaults(),...prefs,mode,falling:!(festive&&!prefs?.snow)});}}
+ function cancel(){request++;clearTimeout(timer);controller?.abort();}
+ async function poll(){
+  clearTimeout(timer);if(!identity||identity.restricted||!prefs||prefs.source!=='city'||!prefs.city||document.hidden||/^#(?:manage|seasons)(?:\/|$)/.test(location.hash))return;
+  if(Date.now()-resolvedAt<15*60000){timer=setTimeout(poll,Math.max(1000,15*60000-Date.now()+resolvedAt));return;}
+  cancel();const v=request,user=account,city=prefs.city,c=new AbortController();controller=c;const timeout=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:city.latitude,longitude:city.longitude,current:'weather_code,precipitation',timezone:'Europe/Prague'}),{signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error();const data=await r.json();if(!Number.isInteger(data.current?.weather_code))throw Error();if(v!==request||account!==user)return;resolved=WeatherStudio.weatherType(data.current.weather_code);resolvedAt=Date.now();apply();}
+  catch{if(v===request&&account===user&&!document.hidden){resolved='off';resolvedAt=0;apply();}}
+  finally{clearTimeout(timeout);if(v===request&&account===user&&!document.hidden)timer=setTimeout(poll,15*60000);}
  }
- function fit(){if(!host)return;const w=innerWidth,h=innerHeight;if(!w||!h)return;canvas.width=Math.round(Math.min(1200,w));canvas.height=Math.round(canvas.width*h/w);ice=document.createElement('canvas');ice.width=canvas.width;ice.height=canvas.height;frost();paint(performance.now());}
- function paint(t){
-  stop();if(!ctx||document.hidden)return;const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);if(season==='off')return;
-  if(season==='winter'){
-   ctx.drawImage(ice,0,0);holes=holes.filter(p=>t-p.t<14000);ctx.globalCompositeOperation='destination-out';
-   for(const p of holes){const r=Math.min(w,h)*.18,a=Math.min(1,(14000-t+p.t)/6500),g=ctx.createRadialGradient(p.x*w,p.y*h,0,p.x*w,p.y*h,r);g.addColorStop(0,'rgba(0,0,0,'+a+')');g.addColorStop(.55,'rgba(0,0,0,'+a+')');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(p.x*w-r,p.y*h-r,r*2,r*2);}ctx.globalCompositeOperation='source-over';
-  }else{
-   const n=innerWidth<600?3:Math.ceil(2+strength/18);
-   for(let i=0;i<n;i++){const p=reduced.matches?noise(i+4):(t/1000*(season==='autumn'?.023:.012)+noise(i+4))%1,x=(noise(i+1)+Math.sin(p*6+i)*.06)*w,y=p*(h+60)-30;ctx.save();ctx.translate(x,y);ctx.rotate(i+p*4);ctx.globalAlpha=season==='autumn'?.58:.25;
-    if(season==='autumn'){const s=10+noise(i+9)*8;ctx.fillStyle=['#b97b39','#bc6536','#d1a65e'][i%3];ctx.beginPath();ctx.moveTo(0,-s);ctx.bezierCurveTo(s,-s*.5,s,s,0,s);ctx.bezierCurveTo(-s,s,-s,-s*.5,0,-s);ctx.fill();ctx.strokeStyle='#633e2a';ctx.beginPath();ctx.moveTo(0,-s*.6);ctx.lineTo(0,s*1.25);ctx.stroke();}
-    else{ctx.fillStyle=season==='spring'?'#c9dfa2':'#f2cd89';ctx.beginPath();ctx.ellipse(0,0,season==='spring'?4:1.6,season==='spring'?2:1.6,0,0,Math.PI*2);ctx.fill();}ctx.restore();}
-  }
-  if(!reduced.matches&&(season!=='winter'||holes.length))schedule();
- }
- function schedule(){if(frame||document.hidden||season==='off')return;frame=requestAnimationFrame(t=>{frame=0;if(t-lastFrame<40){schedule();return;}lastFrame=t;paint(t);});}
- function apply(){if(!host)return;season=(suspended||festive||!identity||identity.restricted||/^#manage(?:\/|$)/.test(location.hash))?'off':mode==='auto'?current():mode;host.dataset.season=season;document.documentElement.dataset.season=season;holes=[];frost();paint(performance.now());}
- function configure(next,level){mode=modes.includes(next)?next:'auto';strength=Math.min(100,Math.max(10,Number(level)||45));try{localStorage.setItem('nh-season',JSON.stringify({mode,strength}));}catch{}apply();Holiday.update();}
- function init(){
-  if(host)return;try{const saved=JSON.parse(localStorage.getItem('nh-season'));if(saved&&modes.includes(saved.mode)){mode=saved.mode;strength=Math.min(100,Math.max(10,Number(saved.strength)||45));}}catch{}
-  reduced=matchMedia('(prefers-reduced-motion: reduce)');host=document.createElement('div');host.className='season-global';host.setAttribute('aria-hidden','true');host.innerHTML='<span class="season-global-light"></span><canvas></canvas>';document.body.append(host);canvas=host.querySelector('canvas');ctx=canvas.getContext('2d');
-  const melt=event=>{if(season!=='winter'||document.hidden)return;const p={x:event.clientX/innerWidth,y:event.clientY/innerHeight,t:performance.now()},last=holes.at(-1);if(last&&Math.hypot((last.x-p.x)*innerWidth,(last.y-p.y)*innerHeight)<10)return;holes.push(p);if(holes.length>70)holes.shift();if(reduced.matches)paint(p.t);else schedule();};
-  window.addEventListener('pointermove',melt,{passive:true});window.addEventListener('pointerdown',melt,{passive:true});window.addEventListener('resize',fit,{passive:true});
-  window.addEventListener('hashchange',apply);document.addEventListener('visibilitychange',()=>document.hidden?stop():apply());reduced.addEventListener('change',()=>paint(performance.now()));fit();apply();
- }
- function syncSession(){const next=(suspended||festive||!identity||identity.restricted||/^#manage(?:\/|$)/.test(location.hash))?'off':mode==='auto'?current():mode;if(host&&season!==next)apply();}
- return{init,configure,syncSession,festive(value){if(festive===!!value)return;festive=!!value;apply();},suspend(value){suspended=!!value;apply();},get mode(){return mode;},get strength(){return strength;}};
+ function syncSession(){const next=identity&&!identity.restricted?identity.user.id:'';if(account!==next){cancel();account=next;resolved='off';resolvedAt=0;prefs=null;signature='';if(account){load();poll();}}apply();}
+ function personalChange(data,live){if(!identity||identity.restricted)return;const next=clean(data),changed=JSON.stringify(next.city)!==JSON.stringify(prefs?.city)||next.source!==prefs?.source;prefs=next;if(changed){cancel();resolvedAt=0;resolved='off';}if(next.source==='city'&&live){resolved=live.mode;resolvedAt=live.at;}try{localStorage.setItem(key(),JSON.stringify(prefs));localStorage.setItem('nh-holiday',prefs.holidayEnabled?'on':'off');}catch{}Holiday.update();apply();if(!/^#seasons(?:\/|$)/.test(location.hash))poll();}
+ function init(){if(surface)return;surface=WeatherSurface.mount(document.body,{viewport:true});window.addEventListener('hashchange',()=>{apply();poll();});document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else{syncSession();poll();}});syncSession();}
+ function configure(mode,strength){personalChange({...prefs,source:mode==='auto'?'season':mode==='city'?'city':'manual',mode:mode==='auto'?current():mode,strength});}
+ return{init,configure,syncSession,personalChange,get settings(){return{...defaults(),...prefs};},get mode(){return prefs?.source==='season'?'auto':prefs?.source==='city'?'city':prefs?.mode||'auto';},get strength(){return prefs?.strength||45;},get holidayWanted(){return !!prefs&&prefs.holidayEnabled&&((prefs.source==='season'&&WeatherStudio.festiveDate())||(prefs.christmas&&prefs.source==='manual'&&prefs.mode==='winter'));},get stats(){return surface?.stats;},festive(v){if(festive===!!v)return;festive=!!v;apply();},suspend(v){suspended=!!v;apply();}};
 })();
 
 // Local vector library: same stroke and optical size in the picker and on the map.
@@ -550,25 +486,21 @@ const MemberProfile=(()=>{
  return{open,dispose};
 })();
 
+// Personal Christmas decoration shares the global weather renderer.
 const Holiday=(()=>{
- let root=null,enabled=true,previewing=false,active=false;
+ let root=null,mark=null,previewing=false,active=false,sound=null;const originals=new WeakMap();
  function update(){
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en',{month:'numeric',day:'numeric',timeZone:'Europe/Prague'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
-  if(!identity?.admin?.owner)previewing=false;
-  active=!!identity&&!/^#manage(?:\/|$)/.test(location.hash)&&enabled&&SeasonAtmosphere.mode!=='off'&&!identity?.restricted&&(previewing||(Number(parts.month)===12&&Number(parts.day)>=20&&Number(parts.day)<=26));
-  document.body.classList.toggle('christmas-week',active);if(root){root.hidden=!active;root.classList.toggle('holiday-paused',document.hidden);}
+  if(!identity?.admin?.owner)previewing=false;const p=SeasonAtmosphere.settings;
+  active=!!identity&&!identity.restricted&&!/^#(?:manage|seasons)(?:\/|$)/.test(location.hash)&&SeasonAtmosphere.mode!=='off'&&p.holidayEnabled&&(previewing||SeasonAtmosphere.holidayWanted);
+  document.body.classList.toggle('christmas-week',active);if(root){root.hidden=!active;root.classList.toggle('holiday-paused',document.hidden||p.simple);root.dataset.garland=String(p.garland);root.dataset.ribbons=String(p.ribbons);root.querySelector('.weather-pine-garland').hidden=!p.garland;}
+  if(mark)mark.hidden=!active||!p.wreath;
+  const greeting=document.querySelector('.account-welcome h2');if(greeting){if(active){if(!originals.has(greeting))originals.set(greeting,greeting.textContent);const text='Klidný vánoční večer, '+identity.user.name+'.';if(greeting.textContent!==text)greeting.textContent=text;}else if(originals.has(greeting)){greeting.textContent=originals.get(greeting);originals.delete(greeting);}}
   SeasonAtmosphere.festive(active);
  }
- function init(){
-  if(root)return;try{enabled=localStorage.getItem('nh-holiday')!=='off';}catch{}
-  root=document.createElement('div');root.className='holiday-decoration';root.setAttribute('aria-hidden','true');root.innerHTML='<div class="holiday-garland">'+Array.from({length:12},(_,i)=>'<i class="holiday-bulb" style="--n:'+i+'"></i>').join('')+'</div>'+[0,1,2].map(i=>'<span class="holiday-bauble bauble-'+i+'"><b>✦</b></span>').join('')+'<div class="holiday-flakes">'+Array.from({length:14},(_,i)=>'<i style="--n:'+i+'">✧</i>').join('')+'</div><span class="holiday-frost"></span>';document.body.append(root);document.addEventListener('visibilitychange',update);window.addEventListener('hashchange',update);setInterval(update,60000);update();
- }
- function controls(host){
-  const section=document.createElement('section');section.className='holiday-settings';section.innerHTML='<span class="eyebrow">20.–26. PROSINCE · EVROPA / PRAHA</span><h2>Vánoce na horizontu</h2><p>Jehličí, teplá světýlka, ozdoby a jemný sníh. Výzdoba se objeví automaticky na vánoční týden.</p><label><input type="checkbox" '+(enabled?'checked':'')+'> Povolit vánoční výzdobu</label><div class="holiday-preview-actions"></div>';
-  section.querySelector('input').onchange=e=>{enabled=e.target.checked;try{localStorage.setItem('nh-holiday',enabled?'on':'off');}catch{}update();};
-  if(identity?.admin?.owner){const b=document.createElement('button');b.type='button';b.className='web-button';b.textContent='Přepnout správcovský náhled Vánoc';b.onclick=()=>preview(!previewing);section.querySelector('.holiday-preview-actions').append(b);const hint=document.createElement('p');hint.className='web-muted';hint.textContent='Náhled mění vzhled pouze tobě. Neposouvá skutečné datum.';section.append(hint);}host.append(section);
- }
- function preview(value){if(!identity?.admin?.owner)return;previewing=!!value;if(value)enabled=true;update();}
+ function chime(){if(!active||!SeasonAtmosphere.settings.sounds||SeasonAtmosphere.settings.simple||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;sound??=new Audio();sound.resume();const t=sound.currentTime;for(const [i,f]of [1318,1760,2093].entries()){const o=sound.createOscillator(),g=sound.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.012,t+i*.07+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.07+.6);o.connect(g);g.connect(sound.destination);o.start(t+i*.07);o.stop(t+i*.07+.65);}}catch{}}
+ function init(){if(root)return;root=document.createElement('div');root.className='holiday-decoration';root.setAttribute('aria-hidden','true');root.innerHTML='<div class="weather-pine-garland">'+Array.from({length:12},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'<b class="weather-bow"></b></div><span class="holiday-brand-mark"><img src="'+mediaURL('NH.png',160)+'" width="40" height="40" alt=""><svg class="weather-wreath" viewBox="0 0 200 200" aria-hidden="true"></svg></span>';WeatherStudio.decorate(root);document.body.append(root);mark=root.querySelector('.holiday-brand-mark');document.querySelector('.brand').prepend(mark);document.querySelector('.brand').addEventListener('click',chime);document.addEventListener('visibilitychange',()=>{if(document.hidden)sound?.suspend();update();});window.addEventListener('hashchange',update);update();}
+ function controls(host){const p=document.createElement('p');p.className='web-muted';p.textContent='Vánoční výzdoba se nastavuje společně s počasím. Automaticky se objeví 20.–27. prosince.';host.append(p);}
+ function preview(v){if(!identity?.admin?.owner)return;previewing=!!v;update();}
  return{init,update,controls,preview,get active(){return active;}};
 })();
 
@@ -825,32 +757,50 @@ const RPCalendar=(()=>{
  return {open,dispose,sync,badges,clear,get dirty(){return dirty();},get pendingDraft(){return !!savedDraft;}};
 })();
 
-// Administrative preview only. No public atmosphere or account preference is changed.
+// Shared bounded weather renderer for the personal portal and administrative preview.
 const WeatherSurface=(()=>{
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
- function mount(stage){
-  const canvas=document.createElement('canvas');canvas.className='weather-surface';canvas.setAttribute('aria-hidden','true');stage.append(canvas);
+ function mount(stage,options={}){
+  const viewport=!!options.viewport,boxOf=()=>viewport?{left:0,top:0,width:innerWidth,height:innerHeight}:stage.getBoundingClientRect();
+  const canvas=document.createElement('canvas');canvas.className='weather-surface'+(viewport?' weather-global-surface':'');canvas.setAttribute('aria-hidden','true');stage.append(canvas);
   const ctx=canvas.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let dead=false,visible=true,frame=0,resizeFrame=0,last=0,w=1,h=1,edges=[],caps=[],particles=[],gusts=[],mode='off',level=45,simple=false,interact=true,accumulate=true,falling=true,blown=0,seeded=false;
+  const fontOffsets=new Map();
+  function baselineOffset(style){
+   const key=ctx.font+'|'+style.lineHeight;if(fontOffsets.has(key))return fontOffsets.get(key);
+   const probe=document.createElement('span'),marker=document.createElement('span'),text=document.createTextNode('K');probe.setAttribute('aria-hidden','true');probe.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap';probe.style.font=ctx.font;probe.style.lineHeight=style.lineHeight;marker.style.cssText='display:inline-block;width:0;height:0;padding:0;margin:0;vertical-align:baseline';probe.append(text,marker);document.body.append(probe);const range=document.createRange();range.selectNodeContents(text);const offset=marker.getBoundingClientRect().top-range.getBoundingClientRect().top;probe.remove();if(fontOffsets.size>32)fontOffsets.clear();fontOffsets.set(key,offset);return offset;
+  }
+  let dead=false,visible=true,frame=0,resizeFrame=0,last=0,w=1,h=1,edges=[],caps=[],particles=[],gusts=[],beads=[],trails=[],splashes=[],mode='off',level=45,simple=false,interact=true,accumulate=true,falling=true,drips=true,blown=0,seeded=false,slid=0;
   const stop=()=>{cancelAnimationFrame(frame);frame=0;last=0;};
   const dynamic=()=>!simple&&!motion.matches;
   function particle(initial=false){const size=mode==='autumn'?7+Math.random()*5:1+Math.random()*2;return{x:Math.random()*w,y:initial?Math.random()*h:-20-Math.random()*h*.15,vx:mode==='rain'?-65:Math.random()*12-6,vy:mode==='rain'?400+Math.random()*220:mode==='autumn'?20+Math.random()*18:23+Math.random()*25,size,angle:Math.random()*6,rest:null};}
-  function refill(){const count=mode==='off'||!falling?0:mode==='rain'?Math.round(20+level*.5):mode==='winter'?Math.round(18+level*.6):mode==='autumn'?Math.round(5+level*.11):Math.round(5+level*.06);particles=Array.from({length:Math.min(count,w<600?32:85)},()=>particle(true));if(mode==='autumn'&&accumulate)particles.slice(0,3).forEach((p,i)=>{const e=edges[(i+1)%edges.length];if(e){p.x=e.x+e.width*.6;p.y=e.y;p.angle=i*.6;p.rest={edge:e.key,offset:e.width*.6};}});gusts=[];}
+  function refill(){const count=mode==='off'||!falling?0:mode==='rain'?Math.round(20+level*.5):mode==='winter'?Math.round(18+level*.6):mode==='autumn'?Math.round(5+level*.11):Math.round(5+level*.06);particles=Array.from({length:Math.min(count,w<600?32:85)},()=>particle(true));if(mode==='autumn'&&accumulate)particles.slice(0,3).forEach((p,i)=>{const e=edges[(i+1)%edges.length];if(e){p.x=e.x+e.width*.6;p.y=e.y;p.angle=i*.6;p.rest={edge:e.key,offset:e.width*.6};}});gusts=[];trails=[];splashes=[];beads=[];if(mode==='rain'&&drips){const spots=edges.filter(e=>!e.word).slice(0,8);for(const edge of spots)beads.push({x:edge.x+edge.width*.6,y:edge.y,size:1.2,age:Math.random(),sliding:false,edge});for(let i=0;i<4;i++)beads.push({x:i%2?w-6:6,y:h*(i+.2)/4,size:1.2,age:i/3,sliding:false,edge:null});}}
   function collect(){
-   if(dead||!stage.isConnected)return;const box=stage.getBoundingClientRect();w=Math.max(1,box.width);h=Math.max(1,box.height);const ratio=Math.min(devicePixelRatio||1,1.4,1600/w,Math.sqrt(2000000/(w*h)));
+   if(dead||!stage.isConnected)return;const box=boxOf();w=Math.max(1,box.width);h=Math.max(1,box.height);const ratio=Math.min(devicePixelRatio||1,1.4,1600/w,Math.sqrt(2000000/(w*h)));
    canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));ctx.setTransform(ratio,0,0,ratio,0,0);
    const previous=new Map(caps.map(c=>[c.key,c]));edges=[];
-   stage.querySelectorAll('[data-weather-surface]').forEach((el,i)=>{
-    const r=el.getBoundingClientRect();if(r.width<5||r.height<5)return;
+   const targets=viewport?stage.querySelectorAll('main h1, main h2, main h3, .account-welcome h2, .personal-copy h1, .cast-heading h2, .private-member, .journal-open, .rp-event-card, .rp-event-detail, .atelier-hanging-photo'):stage.querySelectorAll('[data-weather-surface]');let characters=0;
+   [...targets].slice(0,100).forEach((el,i)=>{
+    const r=el.getBoundingClientRect();if(r.width<5||r.height<5||r.bottom<box.top||r.top>box.top+h||r.right<box.left||r.left>box.left+w||el.closest('dialog,form,nav,[hidden]')||(viewport&&el.closest('.weather-studio')))return;
+    if(viewport&&/^H[123]$/.test(el.tagName)){
+     const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;while((node=walk.nextNode())&&characters<180){if(node.parentElement.closest('[aria-hidden=true],svg'))continue;const st=getComputedStyle(node.parentElement);ctx.font=st.fontStyle+' '+st.fontWeight+' '+st.fontSize+' '+st.fontFamily;let offset=0;for(const char of node.textContent){if(characters++>=180)break;const range=document.createRange();range.setStart(node,offset);range.setEnd(node,offset+char.length);offset+=char.length;const letter=range.getBoundingClientRect(),ink=ctx.measureText(char),a=ink.fontBoundingBoxAscent||parseFloat(st.fontSize)*.8,d=ink.fontBoundingBoxDescent||parseFloat(st.fontSize)*.2;if(char.trim()&&letter.width>3&&letter.top>=0&&letter.top<h)edges.push({key:i+':'+characters,x:letter.left+letter.width*.18,y:letter.top+baselineOffset(st)-(ink.actualBoundingBoxAscent||a*.8)-1,width:letter.width*.64,word:true});}}return;
+    }
     if(el.dataset.weatherSurface==='word'&&el.firstChild?.nodeType===Node.TEXT_NODE){
      const style=getComputedStyle(el);ctx.font=style.fontStyle+' '+style.fontWeight+' '+style.fontSize+' '+style.fontFamily;const metrics=ctx.measureText(el.textContent),ascent=metrics.fontBoundingBoxAscent||parseFloat(style.fontSize)*.8,descent=metrics.fontBoundingBoxDescent||parseFloat(style.fontSize)*.2,baseline=r.top-box.top+(parseFloat(style.lineHeight)-ascent-descent)/2+ascent;
      let offset=0;for(const char of el.textContent){const range=document.createRange();range.setStart(el.firstChild,offset);range.setEnd(el.firstChild,offset+char.length);const letter=range.getBoundingClientRect(),ink=ctx.measureText(char);offset+=char.length;if(char.trim()&&letter.width>3)edges.push({key:i+':'+offset,x:letter.left-box.left+letter.width*.18,y:baseline-ink.actualBoundingBoxAscent+1,width:letter.width*.64,word:true});}
-    }else edges.push({key:i,x:r.left-box.left+2,y:r.top-box.top+2,width:r.width-4});
+    }else edges.push({key:i,x:r.left-box.left+2,y:r.top-box.top+2,width:r.width-4,height:Math.min(r.height,h)});
    });
    caps=[];for(const edge of edges){const count=Math.max(3,Math.ceil(edge.width/8));for(let i=0;i<count;i++){const key=edge.key+':'+i;caps.push({key,x:edge.x+i*edge.width/(count-1),y:edge.y,radius:edge.word?Math.min(3,edge.width/3):6,mass:previous.get(key)?.mass||(seeded?0:1.5+Math.random()*2)});}}
-   seeded=true;refill();draw(performance.now(),0);schedule();
+   changes?.takeRecords();if(mode!=='off'&&edges.length)seeded=true;refill();draw(performance.now(),0);schedule();
   }
   function leaf(p){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=['#ad642e','#cc914a','#bd783d'][Math.floor(p.size)%3];ctx.beginPath();ctx.moveTo(0,-p.size);ctx.bezierCurveTo(p.size*1.1,-p.size*.5,p.size,p.size,0,p.size);ctx.bezierCurveTo(-p.size,p.size,-p.size,-p.size*.4,0,-p.size);ctx.fill();ctx.strokeStyle='#654329';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(0,-p.size*.7);ctx.lineTo(0,p.size*1.2);ctx.stroke();ctx.restore();}
+  function impact(x,y,edge){if(beads.length<24)beads.push({x,y,size:.8,age:0,sliding:false,edge});if(splashes.length<30)for(let i=0;i<3;i++)splashes.push({x,y,vx:(i-1)*22,vy:-16-Math.random()*15,life:.35});}
+  function water(dt){
+   for(const drop of beads){if(dt){drop.age+=dt;if(!drop.sliding){drop.size=Math.min(3,drop.size+dt*(.3+level/200));if(drop.age>2.2+3*(1-level/100)||drop.size>=2.8){drop.sliding=true;slid++;drop.vy=15;}}else{const old={x:drop.x,y:drop.y,life:1.5};if(trails.length<100)trails.push(old);drop.vy=Math.min(100,drop.vy+dt*28);if(drop.edge&&!drop.edge.word&&drop.y<drop.edge.y+5){const side=drop.x<drop.edge.x+drop.edge.width/2?drop.edge.x:drop.edge.x+drop.edge.width;drop.x+=(side-drop.x)*Math.min(1,dt*1.7);if(Math.abs(side-drop.x)<5){drop.y+=dt*20;drop.x=side;}}else drop.y+=drop.vy*dt;if(drop.y>h+10||drop.edge&&drop.y>drop.edge.y+(drop.edge.word?60:Math.min(160,drop.edge.height||100))){drop.sliding=false;drop.age=0;drop.size=1;drop.y=drop.edge?drop.edge.y:-8;drop.x=drop.edge?drop.edge.x+drop.edge.width*(.2+Math.random()*.6):drop.x;}}}
+    ctx.fillStyle='rgba(180,213,230,.4)';ctx.strokeStyle='rgba(226,243,250,.45)';ctx.lineWidth=.6;ctx.beginPath();ctx.ellipse(drop.x,drop.y,drop.size*.65,drop.size*(drop.sliding?1.7:1),0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(250,253,255,.7)';ctx.fillRect(drop.x-.7,drop.y-1,1,1);
+   }
+   trails=trails.filter(p=>p.life>0);ctx.lineWidth=1;for(const p of trails){if(dt)p.life-=dt;ctx.strokeStyle='rgba(194,219,234,'+Math.max(0,p.life/1.5)*.16+')';ctx.beginPath();ctx.moveTo(p.x,p.y-5);ctx.lineTo(p.x,p.y+3);ctx.stroke();}
+   splashes=splashes.filter(p=>p.life>0);for(const p of splashes){if(dt){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;}ctx.fillStyle='rgba(222,239,247,'+Math.max(0,p.life)*1.6+')';ctx.fillRect(p.x,p.y,1.2,1.2);}
+  }
   function draw(t,dt){
    if(dead)return;ctx.clearRect(0,0,w,h);if(mode==='off')return;
    if(mode==='winter'&&accumulate){
@@ -858,9 +808,7 @@ const WeatherSurface=(()=>{
    }
    if(mode==='rain'){
     ctx.strokeStyle='rgba(201,220,230,.29)';ctx.lineWidth=.7;ctx.beginPath();
-    for(const p of particles){if(dt){p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>h+30||p.x<-30)Object.assign(p,particle());}ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-3,p.y+13+p.size*2);}ctx.stroke();
-    // Small beads stay at the outside edge; never cover the reading area.
-    ctx.fillStyle='rgba(212,226,234,.3)';for(let i=0;i<5;i++){const y=(h*(i+.3)/5+t*.015)%h;ctx.beginPath();ctx.ellipse(i%2? w-5:5,y,1.5,4,0,0,Math.PI*2);ctx.fill();}
+    for(const p of particles){if(dt){const old=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;if(drips){const hit=edges.find(e=>p.x>=e.x&&p.x<=e.x+e.width&&old<=e.y&&p.y>=e.y);if(hit){impact(p.x,hit.y,hit);Object.assign(p,particle());}}if(p.y>h+30||p.x<-30)Object.assign(p,particle());}ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-3,p.y+13+p.size*2);}ctx.stroke();if(drips)water(dt);
    }else for(const p of particles){
     if(dt){
      if(p.rest){const edge=edges.find(e=>e.key===p.rest.edge);if(edge){p.x=edge.x+p.rest.offset;p.y=edge.y-p.size*.2;}else Object.assign(p,particle());}
@@ -876,53 +824,56 @@ const WeatherSurface=(()=>{
   function schedule(){if(dead||frame||document.hidden||!visible||!dynamic()||mode==='off')return;frame=requestAnimationFrame(t=>{frame=0;if(last&&t-last<33){schedule();return;}const dt=last?Math.min(.05,(t-last)/1000):0;last=t;draw(t,dt);schedule();});}
   let pointer=null;
   function blow(event){
-   if(!interact||!accumulate||!dynamic()||!['autumn','winter'].includes(mode)||document.hidden)return;const box=stage.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top,now=performance.now();if(pointer&&now-pointer.t<25)return;
+   if(!interact||!dynamic()||!['autumn','winter','rain'].includes(mode)||document.hidden)return;const box=boxOf(),x=event.clientX-box.left,y=event.clientY-box.top,now=performance.now();if(pointer&&now-pointer.t<25)return;
    const vx=pointer?clamp((x-pointer.x)/Math.max(16,now-pointer.t)*180,-180,180):65;pointer={x,y,t:now};const radius=event.pointerType==='touch'?42:34;let affected=false;
-   for(const c of caps){if(mode!=='winter'||c.mass<.4||Math.hypot(c.x-x,c.y-y)>radius)continue;affected=true;for(let i=0;i<2&&gusts.length<48;i++)gusts.push({x:c.x,y:c.y,vx:vx+Math.random()*50-25,vy:-35-Math.random()*25,size:1,angle:0,life:1.3});c.mass=0;}
+   if(mode==='rain'&&drips){const count=beads.length;beads=beads.filter(p=>Math.hypot(p.x-x,p.y-y)>radius);trails=trails.filter(p=>Math.hypot(p.x-x,p.y-y)>radius);affected=beads.length<count;}
+   for(const c of caps){if(!accumulate||mode!=='winter'||c.mass<.4||Math.hypot(c.x-x,c.y-y)>radius)continue;affected=true;for(let i=0;i<2&&gusts.length<48;i++)gusts.push({x:c.x,y:c.y,vx:vx+Math.random()*50-25,vy:-35-Math.random()*25,size:1,angle:0,life:1.3});c.mass=0;}
    for(const p of particles){if(mode!=='autumn'||!p.rest||Math.hypot(p.x-x,p.y-y)>radius)continue;affected=true;if(gusts.length<48)gusts.push({...p,leaf:true,vx:vx+Math.random()*50-25,vy:-40-Math.random()*35,life:1.3});Object.assign(p,particle());}
    if(affected){blown++;stage.dataset.gusts=String(blown);}schedule();
   }
-  const resize=()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(collect);};
+  const resize=()=>{if(mode==='off')return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(collect);};
   const visibility=()=>{if(document.hidden)stop();else{draw(performance.now(),0);schedule();}};
   const reduced=()=>{stop();stage.classList.toggle('weather-motion-reduced',!dynamic());draw(performance.now(),0);schedule();};
   const intersection=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)schedule();else stop();});intersection.observe(stage);
-  const observer=new ResizeObserver(resize);observer.observe(stage);stage.addEventListener('pointermove',blow,{passive:true});stage.addEventListener('pointerdown',blow,{passive:true});document.addEventListener('visibilitychange',visibility);motion.addEventListener('change',reduced);document.fonts.ready.then(()=>{if(!dead)resize();});collect();
-  return{configure(next){mode=next.mode;level=clamp(next.strength,10,100);simple=!!next.simple;interact=next.interactive!==false;accumulate=next.caps!==false;falling=next.falling!==false;stage.dataset.weather=mode;stage.classList.toggle('weather-motion-reduced',!dynamic());stop();refill();draw(performance.now(),0);schedule();},reset(){seeded=false;caps=[];collect();},dispose(){dead=true;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();intersection.disconnect();stage.removeEventListener('pointermove',blow);stage.removeEventListener('pointerdown',blow);document.removeEventListener('visibilitychange',visibility);motion.removeEventListener('change',reduced);canvas.remove();particles=[];caps=[];edges=[];gusts=[];},get running(){return !!frame;},get stats(){return{mode,particles:particles.length,surfaces:edges.length,settled:particles.filter(p=>p.rest).length,snow:accumulate?caps.reduce((n,c)=>n+c.mass,0):0,blown,running:!!frame};}};
+  const observer=new ResizeObserver(resize);observer.observe(stage);const changes=viewport?new MutationObserver(resize):null;changes?.observe(stage,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});if(viewport){window.addEventListener('scroll',resize,{passive:true});window.addEventListener('resize',resize,{passive:true});}
+  const fontsLoaded=()=>{fontOffsets.clear();resize();};
+  stage.addEventListener('pointermove',blow,{passive:true});stage.addEventListener('pointerdown',blow,{passive:true});document.addEventListener('visibilitychange',visibility);motion.addEventListener('change',reduced);document.fonts.addEventListener('loadingdone',fontsLoaded);document.fonts.ready.then(()=>{if(!dead)resize();});collect();
+  return{configure(next){const previous=mode;mode=next.mode;level=clamp(next.strength,10,100);simple=!!next.simple;interact=next.interactive!==false;accumulate=next.caps!==false;falling=next.falling!==false;drips=next.drips!==false;stage.dataset.weather=mode;if(!viewport)stage.classList.toggle('weather-motion-reduced',!dynamic());stop();if(previous==='off'&&mode!=='off')collect();else refill();draw(performance.now(),0);schedule();},refresh:resize,reset(){seeded=false;caps=[];collect();},dispose(){dead=true;stop();cancelAnimationFrame(resizeFrame);observer.disconnect();intersection.disconnect();changes?.disconnect();if(viewport){window.removeEventListener('scroll',resize);window.removeEventListener('resize',resize);}stage.removeEventListener('pointermove',blow);stage.removeEventListener('pointerdown',blow);document.removeEventListener('visibilitychange',visibility);motion.removeEventListener('change',reduced);document.fonts.removeEventListener('loadingdone',fontsLoaded);canvas.remove();particles=[];caps=[];edges=[];gusts=[];beads=[];trails=[];splashes=[];},get running(){return !!frame;},get stats(){return{mode,particles:particles.length,surfaces:edges.length,settled:particles.filter(p=>p.rest).length,snow:mode==='winter'&&accumulate?caps.reduce((n,c)=>n+c.mass,0):0,drops:beads.length,trails:trails.length,slid,blown,running:!!frame};}};
  }
  return{mount};
 })();
 
 const WeatherStudio=(()=>{
- let host=null,stage=null,surface=null,version=0,mode='winter',strength=45,city=null,currentWeather=null,weatherAt=0,weatherCache=new Map(),timer=0,searchTimer=0,fetchController=null,searchController=null,searchVersion=0,weatherVersion=0,source='manual',sound=null;
+ let host=null,stage=null,surface=null,version=0,mode='winter',strength=45,city=null,currentWeather=null,weatherAt=0,weatherCache=new Map(),timer=0,searchTimer=0,fetchController=null,searchController=null,searchVersion=0,weatherVersion=0,source='manual',sound=null,personal=false;
  const esc=s=>escapeHTML(s),modes={spring:'Jaro',summer:'Léto',autumn:'Podzim',winter:'Zima',rain:'Déšť',off:'Vypnuto'};
  const now=()=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
  function festiveDate(){const p=now();return Number(p.month)===12&&Number(p.day)>=20&&Number(p.day)<=27;}
  const season=()=>{const m=Number(now().month);return m>=3&&m<=5?'spring':m>=6&&m<=8?'summer':m>=9&&m<=11?'autumn':'winter';};
- function dressPine(){
-  const wreath=stage.querySelector('.weather-wreath');wreath.replaceChildren();
+ function dressPine(target=stage){
+  const wreath=target.querySelector('.weather-wreath');wreath.replaceChildren();
   const svg=(name,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e;};
   wreath.append(svg('circle',{cx:100,cy:100,r:87,fill:'none',stroke:'#263f2f','stroke-width':10}));
   for(let i=0;i<38;i++){const a=i*Math.PI*2/38,g=svg('g',{transform:'translate('+(100+87*Math.cos(a))+','+(100+87*Math.sin(a))+') rotate('+(a*180/Math.PI+35)+')'});g.append(svg('path',{d:'M0 10Q6 0 0 -14M1 -9L-5 -15M2 -6L9 -13M3 -3L-5 -9M3 0L11 -6M2 3L-6 -4M1 6L8 1',fill:'none',stroke:i%3?'#3c5d40':'#68734b','stroke-width':1.3,'stroke-linecap':'round'}));if(i%7===0)g.append(svg('circle',{cx:0,cy:0,r:2.6,fill:i%2?'#c3a46c':'#974b3c'}));wreath.append(g);}
   wreath.append(svg('path',{d:'M92 182Q52 150 72 184L100 177Q148 146 127 184Z',fill:'#913f35'}));
   const garland=svg('svg',{viewBox:'0 0 1000 40',preserveAspectRatio:'none','aria-hidden':'true',class:'weather-pine-needles'});garland.append(svg('path',{d:'M0 9Q250 20 500 9T1000 9',fill:'none',stroke:'#304632','stroke-width':12}));
-  for(let i=0;i<65;i++)garland.append(svg('path',{d:'M0 0L14 8M4 2L1 12M6 3L10 -5M9 5L7 15M11 6L16 -2',transform:'translate('+(i*16)+',8) rotate('+(i%2?8:-15)+')',fill:'none',stroke:i%3?'#486242':'#78805a','stroke-width':1.1,'stroke-linecap':'round'}));stage.querySelector('.weather-pine-garland').prepend(garland);
+  for(let i=0;i<65;i++)garland.append(svg('path',{d:'M0 0L14 8M4 2L1 12M6 3L10 -5M9 5L7 15M11 6L16 -2',transform:'translate('+(i*16)+',8) rotate('+(i%2?8:-15)+')',fill:'none',stroke:i%3?'#486242':'#78805a','stroke-width':1.1,'stroke-linecap':'round'}));target.querySelector('.weather-pine-garland').prepend(garland);
  }
  const state=()=>({mode,strength,simple:!!host?.querySelector('[name=simple]')?.checked,interactive:!!host?.querySelector('[name=interactive]')?.checked});
  function dispose(){version++;weatherVersion++;searchVersion++;clearTimeout(timer);clearTimeout(searchTimer);fetchController?.abort();searchController?.abort();surface?.dispose();surface=null;host=null;stage=null;city=null;currentWeather=null;weatherAt=0;weatherCache.clear();sound?.close().catch(()=>{});sound=null;}
- function valid(v){return v===version&&host?.isConnected&&!!identity?.admin?.owner&&!identity.restricted;}
+ function valid(v){return v===version&&host?.isConnected&&!!identity&&!identity.restricted&&(personal||!!identity.admin?.owner);}
  function status(text){const e=host?.querySelector('.weather-status');if(e)e.textContent=text;}
- function storageKey(){return 'nh-weather-studio:'+identity.user.id;}
- function save(){try{localStorage.setItem(storageKey(),JSON.stringify({source,mode:host.querySelector('[name=mode]').value,strength,city,...Object.fromEntries(['interactive','simple','garland','wreath','caps','ribbons','christmas','snow','sounds'].map(k=>[k,host.querySelector('[name='+k+']').checked]))}));}catch{}}
+ function storageKey(){return (personal?'nh-weather-player:':'nh-weather-studio:')+identity.user.id;}
+ function save(){const data={source,mode:host.querySelector('[name=mode]').value,strength,city,...Object.fromEntries(['interactive','simple','garland','wreath','caps','ribbons','christmas','snow','sounds','drips','holidayEnabled'].map(k=>[k,host.querySelector('[name='+k+']').checked]))};try{localStorage.setItem(storageKey(),JSON.stringify(data));}catch{}if(personal)SeasonAtmosphere.personalChange(data,{mode,at:weatherAt});}
  function render(){
   if(!stage)return;const christmas=host.querySelector('[name=christmas]').checked,automatic=source==='season';
-  stage.dataset.christmas=String(christmas||(automatic&&festiveDate()));
+  stage.dataset.christmas=String(host.querySelector('[name=holidayEnabled]').checked&&(christmas||(automatic&&festiveDate())));
   stage.dataset.garland=String(host.querySelector('[name=garland]').checked);stage.dataset.wreath=String(host.querySelector('[name=wreath]').checked);stage.dataset.ribbons=String(host.querySelector('[name=ribbons]').checked);
   stage.dataset.caps=String(host.querySelector('[name=caps]').checked);
   const festive=stage.dataset.christmas==='true',selected=source==='season'?season():mode;
-  surface.configure({...state(),caps:host.querySelector('[name=caps]').checked,falling:!festive||selected!=='winter'||host.querySelector('[name=snow]').checked,mode:selected});
+  surface.configure({...state(),caps:host.querySelector('[name=caps]').checked,drips:host.querySelector('[name=drips]').checked,falling:!festive||selected!=='winter'||host.querySelector('[name=snow]').checked,mode:selected});
   stage.querySelector('.weather-greeting').textContent=festive?'Klidný vánoční večer, '+identity.user.name+'.':selected==='autumn'?'Za okny padá listí. Příběh pokračuje.':selected==='rain'?'Venku prší. Uvnitř čeká tvůj příběh.':'Šest osudů. Jeden horizont.';
   host.querySelector('.weather-mode-label').textContent=festive?'Vánoční náhled':modes[selected];stage.classList.toggle('weather-no-caps',!host.querySelector('[name=caps]').checked);stage.classList.toggle('weather-no-snow',!host.querySelector('[name=snow]').checked);
-  // Decoration and animation remain scoped to the demo, never to the live portal.
+  // Lab preferences stay isolated; personal preferences also configure the portal.
   host.querySelector('.weather-source-note').textContent=source==='city'?(city?'Počasí: '+city.name+' · '+(currentWeather||'čekáme na údaje')+(weatherAt?' · ověřeno '+new Intl.DateTimeFormat('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit'}).format(new Date(weatherAt)):''):'Vyber město nebo dobrovolně použij polohu.'):'Náhled používá '+(source==='season'?'aktuální roční období.':'ručně zvolenou atmosféru.');
   save();
  }
@@ -952,13 +903,17 @@ const WeatherStudio=(()=>{
   if(!host?.querySelector('[name=sounds]').checked||host.querySelector('[name=simple]').checked||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)return;
   try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return; sound??=new Audio();sound.resume();const t=sound.currentTime;for(const [i,f]of [1318,1760,2093].entries()){const o=sound.createOscillator(),g=sound.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.016,t+i*.07+.01);g.gain.exponentialRampToValueAtTime(.0001,t+i*.07+.6);o.connect(g);g.connect(sound.destination);o.start(t+i*.07);o.stop(t+i*.07+.65);}}catch{}
  }
- async function open(container){
-  dispose();if(!identity?.admin?.owner||identity.restricted)return;host=container;const v=version;mode='winter';strength=45;source='manual';
-  host.innerHTML='<section class="weather-studio"><div class="weather-heading"><div><span class="eyebrow">ZKUŠEBNÍ PRACOVNA · JEN PRO TEBE</span><h2>Pod stejným nebem.</h2><p>Počasí, které se dotkne kroniky. Ostatním hráčům se zatím nic nemění.</p></div><span class="status-pill weather-mode-label">Zima</span></div><div class="weather-layout"><aside class="weather-settings"><h3>Atmosféra</h3><label>Zdroj počasí<select name="source"><option value="manual">Ruční náhled</option><option value="season">Podle ročního období</option><option value="city">Podle města / polohy</option></select></label><label>Vyzkoušet období<select name="mode">'+Object.entries(modes).map(([k,n])=>'<option value="'+k+'"'+(k==='winter'?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Intenzita <output>45 %</output><input name="strength" type="range" min="10" max="100" value="45"></label><label class="weather-check"><input name="interactive" type="checkbox" checked> Rozfoukání myší / dotykem</label><label class="weather-check"><input name="simple" type="checkbox"> Klidný vzhled bez pohybu</label><div class="weather-city"><label>Město<input name="city" type="search" maxlength="80" placeholder="Například Praha" autocomplete="off"></label><button class="web-button weather-locate" type="button">Použít moji polohu</button><div class="weather-city-results"></div><small>Počasí se ověřuje nejvýše jednou za 15 minut. Souřadnice zaokrouhlíme; nic neukládáme na náš server.</small><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Počasí a geokódování: Open‑Meteo ↗</a></div><h3>Vánoce · 20.–27. prosince</h3>'+[['christmas','Zapnout vánoční náhled',true],['garland','Jehličí a teplá světýlka',true],['wreath','Věnec kolem loga',true],['ribbons','Stuhy a ozdoby',true],['caps','Usazování na nadpisech a kartách',true],['snow','Vánoční sněžení',true],['sounds','Jemné rolničky při kliknutí',false]].map(([name,label,on])=>'<label class="weather-check"><input type="checkbox" name="'+name+'"'+(on?' checked':'')+'> '+label+'</label>').join('')+'<button type="button" class="web-button weather-reset">Obnovit sníh / listí</button><button type="button" class="web-button weather-stop">Vypnout celý náhled</button><p class="weather-performance">Efekty se zastaví ve skryté kartě i mimo obrazovku. Volba omezeného pohybu má přednost.</p></aside><div class="weather-preview-column"><p class="weather-source-note"></p><section class="weather-demo" data-weather="winter" data-christmas="true" aria-label="Zkušební náhled počasí a vánoční výzdoby"><div class="weather-demo-background" aria-hidden="true"></div><div class="weather-pine-garland" aria-hidden="true">'+Array.from({length:10},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'<b class="weather-bow"></b></div><div class="weather-demo-content"><span class="eyebrow">MISSOURI & THE FRONTIER · 1897</span><div class="weather-logo-wrap"><img src="'+mediaURL('NH.png',320)+'" width="170" height="175" alt="New Horizon RP"><svg class="weather-wreath" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="89"/><circle cx="100" cy="100" r="85"/><path d="M92 182Q52 150 72 184L100 177Q148 146 127 184Z"/></svg><span class="weather-logo-ribbon" aria-hidden="true">✦</span></div><p class="weather-greeting"></p><h3 class="weather-demo-title">'+['Každý','příběh','začíná','rozhodnutím.'].map(w=>'<span data-weather-surface="word">'+w+'</span>').join(' ')+'</h3><button type="button" class="web-button weather-demo-open">Otevřít můj archiv ↗</button><p class="weather-click-feedback" role="status"></p><div class="weather-demo-cards"><button type="button" class="weather-demo-card" data-weather-surface="edge"><span aria-hidden="true">▤</span><strong>Můj deník</strong><small>Myšlenky z našich cest.</small></button><button type="button" class="weather-demo-card" data-weather-surface="edge"><span aria-hidden="true">▦</span><strong>RP kalendář</strong><small>Čas na společný příběh.</small></button></div><p class="weather-demo-hint">Přejeď přes sníh nebo listí. Na telefonu se dotkni hrany.</p></div></section><p class="weather-status" role="status" aria-live="polite"></p></div></div></section>';
+ async function open(container,options={}){
+  dispose();personal=!!options.personal;if(!identity||identity.restricted||!personal&&!identity.admin?.owner)return;host=container;const v=version;mode='winter';strength=45;source='manual';
+  host.innerHTML='<section class="weather-studio"><div class="weather-heading"><div><span class="eyebrow">ZKUŠEBNÍ PRACOVNA · JEN PRO TEBE</span><h2>Pod stejným nebem.</h2><p>Počasí, které se dotkne kroniky. Ostatním hráčům se zatím nic nemění.</p></div><span class="status-pill weather-mode-label">Zima</span></div><div class="weather-layout"><aside class="weather-settings"><h3>Atmosféra</h3><label>Zdroj počasí<select name="source"><option value="manual">Ruční náhled</option><option value="season">Podle ročního období</option><option value="city">Podle města / polohy</option></select></label><label>Vyzkoušet období<select name="mode">'+Object.entries(modes).map(([k,n])=>'<option value="'+k+'"'+(k==='winter'?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Intenzita <output>45 %</output><input name="strength" type="range" min="10" max="100" value="45"></label><label class="weather-check"><input name="interactive" type="checkbox" checked> Rozfoukání myší / dotykem</label><label class="weather-check"><input name="simple" type="checkbox"> Klidný vzhled bez pohybu</label><div class="weather-city"><label>Město<input name="city" type="search" maxlength="80" placeholder="Například Praha" autocomplete="off"></label><button class="web-button weather-locate" type="button">Použít moji polohu</button><div class="weather-city-results"></div><small>Počasí se ověřuje nejvýše jednou za 15 minut. Souřadnice zaokrouhlíme; nic neukládáme na náš server.</small><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Počasí a geokódování: Open‑Meteo ↗</a></div><h3>Vánoce · 20.–27. prosince</h3>'+[['drips','Stékající kapky',true],['holidayEnabled','Automatické Vánoce podle kalendáře',true],['christmas','Zapnout vánoční náhled',true],['garland','Jehličí a teplá světýlka',true],['wreath','Věnec kolem loga',true],['ribbons','Stuhy a ozdoby',true],['caps','Usazování na nadpisech a kartách',true],['snow','Vánoční sněžení',true],['sounds','Jemné rolničky při kliknutí',false]].map(([name,label,on])=>'<label class="weather-check"><input type="checkbox" name="'+name+'"'+(on?' checked':'')+'> '+label+'</label>').join('')+'<button type="button" class="web-button weather-reset">Obnovit sníh / listí</button><button type="button" class="web-button weather-stop">Vypnout celý náhled</button><p class="weather-performance">Efekty se zastaví ve skryté kartě i mimo obrazovku. Volba omezeného pohybu má přednost.</p></aside><div class="weather-preview-column"><p class="weather-source-note"></p><section class="weather-demo" data-weather="winter" data-christmas="true" aria-label="Zkušební náhled počasí a vánoční výzdoby"><div class="weather-demo-background" aria-hidden="true"></div><div class="weather-pine-garland" aria-hidden="true">'+Array.from({length:10},(_,i)=>'<i style="--n:'+i+'"></i>').join('')+'<b class="weather-bow"></b></div><div class="weather-demo-content"><span class="eyebrow">MISSOURI & THE FRONTIER · 1897</span><div class="weather-logo-wrap"><img src="'+mediaURL('NH.png',320)+'" width="170" height="175" alt="New Horizon RP"><svg class="weather-wreath" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="89"/><circle cx="100" cy="100" r="85"/><path d="M92 182Q52 150 72 184L100 177Q148 146 127 184Z"/></svg><span class="weather-logo-ribbon" aria-hidden="true">✦</span></div><p class="weather-greeting"></p><h3 class="weather-demo-title">'+['Každý','příběh','začíná','rozhodnutím.'].map(w=>'<span data-weather-surface="word">'+w+'</span>').join(' ')+'</h3><button type="button" class="web-button weather-demo-open">Otevřít můj archiv ↗</button><p class="weather-click-feedback" role="status"></p><div class="weather-demo-cards"><button type="button" class="weather-demo-card" data-weather-surface="edge"><span aria-hidden="true">▤</span><strong>Můj deník</strong><small>Myšlenky z našich cest.</small></button><button type="button" class="weather-demo-card" data-weather-surface="edge"><span aria-hidden="true">▦</span><strong>RP kalendář</strong><small>Čas na společný příběh.</small></button></div><p class="weather-demo-hint">Přejeď přes sníh nebo listí. Na telefonu se dotkni hrany.</p></div></section><p class="weather-status" role="status" aria-live="polite"></p></div></div></section>';
+  if(personal){host.querySelector('.weather-heading .eyebrow').textContent='VZHLED PRO TEBE';host.querySelector('.weather-heading h2').textContent='Tvoje počasí. Tvůj horizont.';host.querySelector('.weather-heading p').textContent='Vyber atmosféru pro celý web. Volba se uloží pro tvůj účet v tomto prohlížeči.';host.querySelector('.weather-demo-hint').textContent='Vyzkoušej efekt tady a pak se vrať do svého archivu.';}
+  host.querySelector('.weather-city').before(host.querySelector('[name=drips]').closest('label'));
+  host.querySelector('.weather-city').before(host.querySelector('[name=caps]').closest('label'));
+  if(personal){host.querySelector('.weather-stop').textContent='Vypnout efekty na webu';host.querySelector('.weather-reset').textContent='Obnovit sníh, listí a kapky';host.querySelector('[name=christmas]').parentElement.lastChild.textContent=' Vyzkoušet Vánoce i mimo prosinec';}
   stage=host.querySelector('.weather-demo');dressPine();surface=WeatherSurface.mount(stage);
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey()));}catch{}
-  if(saved){for(const name of ['interactive','simple','garland','wreath','caps','ribbons','christmas','snow'])if(typeof saved[name]==='boolean')host.querySelector('[name='+name+']').checked=saved[name];if(Object.hasOwn(modes,saved.mode))host.querySelector('[name=mode]').value=mode=saved.mode;if(['manual','season','city'].includes(saved.source))host.querySelector('[name=source]').value=source=saved.source;strength=Math.min(100,Math.max(10,Number(saved.strength)||45));host.querySelector('[name=strength]').value=strength;host.querySelector('output').textContent=strength+' %';if(saved.city&&typeof saved.city.name==='string'&&saved.city.name.length<=250&&Number.isFinite(saved.city.latitude)&&Math.abs(saved.city.latitude)<=90&&Number.isFinite(saved.city.longitude)&&Math.abs(saved.city.longitude)<=180)city=saved.city;}
-  for(const name of ['interactive','simple','garland','wreath','caps','ribbons','christmas','snow','sounds'])host.querySelector('[name='+name+']').onchange=render;
+  let saved=null;try{saved=personal?SeasonAtmosphere.settings:JSON.parse(localStorage.getItem(storageKey()));}catch{}
+  if(saved){for(const name of ['interactive','simple','garland','wreath','caps','ribbons','christmas','snow','drips','holidayEnabled'])if(typeof saved[name]==='boolean')host.querySelector('[name='+name+']').checked=saved[name];if(Object.hasOwn(modes,saved.mode))host.querySelector('[name=mode]').value=mode=saved.mode;if(['manual','season','city'].includes(saved.source))host.querySelector('[name=source]').value=source=saved.source;strength=Math.min(100,Math.max(10,Number(saved.strength)||45));host.querySelector('[name=strength]').value=strength;host.querySelector('output').textContent=strength+' %';if(saved.city&&typeof saved.city.name==='string'&&saved.city.name.length<=250&&Number.isFinite(saved.city.latitude)&&Math.abs(saved.city.latitude)<=90&&Number.isFinite(saved.city.longitude)&&Math.abs(saved.city.longitude)<=180)city=saved.city;}
+  for(const name of ['interactive','simple','garland','wreath','caps','ribbons','christmas','snow','sounds','drips','holidayEnabled'])host.querySelector('[name='+name+']').onchange=render;
   host.querySelector('[name=mode]').onchange=e=>{source='manual';host.querySelector('[name=source]').value=source;mode=e.target.value;if(mode!=='winter')host.querySelector('[name=christmas]').checked=false;weatherVersion++;clearTimeout(timer);fetchController?.abort();render();};
   host.querySelector('[name=christmas]').onchange=e=>{if(e.target.checked){source='manual';mode='winter';host.querySelector('[name=source]').value=source;host.querySelector('[name=mode]').value=mode;weatherVersion++;clearTimeout(timer);fetchController?.abort();}render();};
   host.querySelector('[name=source]').onchange=e=>{source=e.target.value;weatherVersion++;clearTimeout(timer);fetchController?.abort();mode=source==='city'?'off':host.querySelector('[name=mode]').value;if(source!=='manual'||mode!=='winter')host.querySelector('[name=christmas]').checked=false;if(source==='city'&&city)weather();render();};
@@ -970,7 +925,7 @@ const WeatherStudio=(()=>{
   render();if(source==='city'&&city)weather();
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);fetchController?.abort();sound?.suspend();}else if(host&&source==='city')weather();});
- return{open,dispose,weatherType,festiveDate,get stats(){return surface?.stats||null;}};
+ return{open,dispose,weatherType,festiveDate,decorate:dressPine,get stats(){return surface?.stats||null;}};
 })();
 
 const Community=(()=>{
@@ -1483,7 +1438,7 @@ function renderAccount(){
  rail.innerHTML='<header class="cast-heading"><div><span class="eyebrow">ŠEST OSUDŮ. JEDEN HORIZONT.</span><h2>Příběhy kolem tebe<span aria-hidden="true">✦</span></h2><p>Známé tváře. Vlastní tajemství. Každý příběh otevírá důvěra.</p></div><span class="cast-count">'+String(Object.keys(catalog).length-(own?1:0)).padStart(2,'0')+'<small>DALŠÍCH PŘÍBĚHŮ</small></span></header><div class="cast-grid">'+Object.entries(catalog).filter(([key])=>key!==own).map(([key,p])=>'<a href="#'+key+'" class="private-medallion" style="--aura:'+p.color+'"><img src="'+mediaURL('icon-'+key+'.png',320)+'" alt="" width="180" height="180" loading="lazy" decoding="async"><span>'+escape(p.nickname)+'</span></a>').join('')+'</div><p class="cast-footnote">Příběh a deník mají vlastní povolení. O přístup můžeš požádat přímo hráče.</p>';
  portal.innerHTML='<section class="personal-scene" style="--aura:'+(person?.color||'#c88e4a')+'">'+(person?'<img class="personal-portrait" src="'+mediaURL(person.image,960)+'" sizes="(max-width:700px) 90vw, 52vw" srcset="'+mediaSrcset(person.image)+'" alt="'+escape(person.name)+'" width="1024" height="1536">':'<img class="personal-emblem" src="'+mediaURL('NH.png',320)+'" alt="New Horizon RP">')+'<div class="personal-copy"><span class="eyebrow">'+(person?'PŘÍBĚH, O KTERÉM ROZHODUJEŠ TY':'KAŽDÁ DŮVĚRA MÁ SVŮJ PŘÍBĚH')+'</span><h1>'+(person?escape(person.given)+'<strong>'+escape(person.surname)+'</strong>':'Vítej v archivu')+'</h1>'+(person?'<p class="personal-signature">'+escape(person.nickname)+'</p><p>'+escape(person.motto)+'</p><a class="story-button" href="#'+own+'">Otevřít můj příběh <span>↗</span></a>':'<p>Po straně najdeš všechny postavy. Jejich příběhy si přečteš, pokud ti je hráči zpřístupní.</p>')+'<p class="personal-privacy">'+(person?'Tvůj archiv je soukromý. Ostatní do něj vstoupí pouze s tvým svolením.':'Přihlášení samo o sobě cizí příběhy neodemyká.')+'</p></div></section>';
  PortalPolish.account(person,own);PortalPolish.active(Journal.key||activePerson,Journal.key?'journal':'lore');
- UserChrome.account();UserChrome.decorateBirthdays();
+ UserChrome.account();UserChrome.decorateBirthdays();Holiday.update();
 }
 async function refreshSession(initial=false){
  if(loggingOut)return;const version=++refreshVersion;
