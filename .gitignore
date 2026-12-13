@@ -1,2 +1,10 @@
 node_modules/
 *.log
+.qa/
+.private-backups/
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/

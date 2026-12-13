@@ -1,0 +1,15 @@
+{
+  "name": "nwhorizont-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:entrance": "node tools/build-club-entrance.mjs",
+    "verify:entrance": "node --no-warnings tools/verify-club-entrance.mjs",
+    "verify:login-return": "node --no-warnings tools/verify-login-return.mjs",
+    "verify:clubhouse": "node --no-warnings tools/verify-clubhouse.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}
