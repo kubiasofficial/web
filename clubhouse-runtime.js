@@ -2,6 +2,7 @@
 const Clubhouse=(()=>{
  // The layout is always visible. Only fetch data when the Worker supports /club.
  const discordWidgets=false;
+ const discordPhotos=true;
  const logo=mediaURL('ubd-logo.png',320);
  let menuButton,menu,bell,homeUser='',generation=0,timer=0,ringKey='',ringIndex=0,turn=0,changing=false;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,8 +37,13 @@ const Clubhouse=(()=>{
   new MutationObserver(syncBadge).observe(portal,{childList:true,attributeFilter:['hidden']});
   motion.addEventListener('change',syncBadge);
   document.addEventListener('visibilitychange',syncBadge);
-  if(discordWidgets)document.addEventListener('visibilitychange',()=>{
-   if(document.hidden){clearTimeout(timer);generation++;return;}
+  if(discordPhotos||discordWidgets)document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){
+    clearTimeout(timer);generation++;
+    const grid=portal.querySelector('.ubd-photo-grid');
+    if(discordPhotos&&grid)empty(grid,'Načítám fotografie…');
+    return;
+   }
    if(identity?.user.id===homeUser&&!portal.hidden&&portal.querySelector('.ubd-home-cards'))loadHome();
   });
   const header=document.querySelector('.masthead');menuButton=document.createElement('button');menuButton.type='button';menuButton.className='ubd-menu-button';menuButton.innerHTML='<span aria-hidden="true">☰</span> Menu';menuButton.setAttribute('aria-expanded','false');menuButton.setAttribute('aria-controls','ubd-navigation');menuButton.hidden=true;
@@ -58,7 +64,7 @@ const Clubhouse=(()=>{
   if(!identity||identity.restricted){purge();return;}
   const brand=document.querySelector('.masthead .brand');brand.innerHTML='<img src="'+logo+'" alt="" width="42" height="42"><span>ÚSTAV BEZ DOZORU</span>';brand.setAttribute('aria-label','Ústav bez dozoru — Domů');
   welcome.hidden=true;rail.hidden=true;homeUser=identity.user.id;syncNavigation();home(false);
-  clearTimeout(timer);if(discordWidgets)timer=setTimeout(()=>{if(identity?.user.id===homeUser&&!document.hidden&&(!location.hash||location.hash==='#'))loadHome();},0);
+  clearTimeout(timer);if(discordPhotos||discordWidgets)timer=setTimeout(()=>{if(identity?.user.id===homeUser&&!document.hidden&&(!location.hash||location.hash==='#'))loadHome();},0);
  }
  function discordPanels(){
   return `<div class="ubd-home-cards">
@@ -75,7 +81,7 @@ const Clubhouse=(()=>{
   <section class="ubd-photos" aria-labelledby="photos-heading">
    <header><h2 id="photos-heading">Poslední fotografie</h2></header>
    <p>Z našeho Discordu · od nejnovějších</p>
-   <div class="ubd-photo-grid"><p class="ubd-empty">${discordWidgets?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
+   <div class="ubd-photo-grid"><p class="ubd-empty">${discordPhotos?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
    <p class="ubd-photo-status" role="status"></p>
   </section>
   <nav class="ubd-home-footer" aria-label="Další části klubovny">
@@ -87,7 +93,7 @@ const Clubhouse=(()=>{
   portal.classList.add('ubd-home');
   portal.innerHTML='<section class="ubd-home-hero"><div><p class="ubd-eyebrow">TVOJE PARTA. TVOJE MÍSTO.</p><h1></h1><p class="ubd-intro">Dobré místo pro naši partu.</p></div><div class="ubd-home-emblem"><img src="'+logo+'" alt="Logo Ústavu bez dozoru" width="180" height="180">'+projector()+'</div></section>'+
    discordPanels();
-  portal.querySelector('h1').textContent='Vítej zpátky, '+identity.user.name+'.';if(load&&discordWidgets)loadHome();
+  portal.querySelector('h1').textContent='Vítej zpátky, '+identity.user.name+'.';if(load&&(discordPhotos||discordWidgets))loadHome();
  }
  function empty(host,text){host.replaceChildren();const p=document.createElement('p');p.className='ubd-empty';p.textContent=text;host.append(p);}
  function renderMaster(host,data){
@@ -106,17 +112,47 @@ const Clubhouse=(()=>{
   host.replaceChildren(image(leader.avatar,'Profilovka: '+leader.name,'ubd-master-avatar'),body);
  }
  async function loadHome(){
-  if(!discordWidgets)return;
+  if(!discordPhotos&&!discordWidgets)return;
   clearTimeout(timer);const version=++generation,user=identity?.user.id;
   const current=()=>version===generation&&identity?.user.id===user&&!document.hidden;
   await Promise.allSettled([
-   api('/club/summary').then(data=>{if(!current())return;const voices=portal.querySelector('.ubd-voices'),master=portal.querySelector('.ubd-master');if(!voices||!master)return;
+   discordWidgets&&api('/club/summary').then(data=>{if(!current())return;const voices=portal.querySelector('.ubd-voices'),master=portal.querySelector('.ubd-master');if(!voices||!master)return;
     voices.replaceChildren();if(data.voice?.state==='live'&&data.voice.channels?.length){for(const c of data.voice.channels){const row=document.createElement('div');row.className='ubd-voice-row';const name=document.createElement('strong');name.textContent=c.name;row.append(name);const users=document.createElement('div');users.className='ubd-voice-members';for(const member of c.members){const item=document.createElement('span');item.append(image(member.avatar,'', 'ubd-avatar'),document.createTextNode(member.name));users.append(item);}row.append(users);voices.append(row);}}
     else if(data.voice?.state==='empty'&&data.voice.last){const p=document.createElement('p');p.textContent='Teď je tu ticho. Poslední známý hovor: '+data.voice.last.name+' · '+new Date(data.voice.last.at*1000).toLocaleString('cs-CZ');voices.append(p);}
     else empty(voices,data.voice?.state==='empty'?'Teď nikdo není v hovoru.':data.voice?.state==='collecting'?'Zatím sbíráme data.':'Stav hovoru teď není dostupný.');
     renderMaster(master,data.master);
    }).catch(()=>{if(!current())return;const note=portal.querySelector('.ubd-card-note');if(note)note.textContent='Pouze vybraný kanál · bez botů';for(const cls of ['.ubd-voices','.ubd-master']){const host=portal.querySelector(cls);if(host)empty(host,'Data teď nejsou dostupná. Zkus to později.');}}),
-   api('/club/photos').then(data=>{if(!current())return;const grid=portal.querySelector('.ubd-photo-grid');if(!grid)return;portal.querySelector('.ubd-photo-status').textContent='';grid.replaceChildren();if(!data.photos?.length){empty(grid,'V tomto kanálu zatím nejsou žádné dostupné fotografie.');return;}for(const photo of data.photos){const a=document.createElement('a');a.href=photo.image;a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','Otevřít fotografii od '+photo.author);const img=image(photo.image,'Fotografie od '+photo.author);const time=document.createElement('time');time.dateTime=photo.at;time.textContent=new Date(photo.at).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});img.onerror=()=>{if(!current()||!a.isConnected)return;a.remove();const status=portal.querySelector('.ubd-photo-status');if(status)status.textContent='Některá fotografie už není dostupná. Oprávnění nebo příspěvek se mohly změnit.';};a.append(img,time);grid.append(a);}}).catch(error=>{if(current()){const grid=portal.querySelector('.ubd-photo-grid');if(grid)portal.querySelector('.ubd-photo-status').textContent='';if(grid)empty(grid,error.status===403?'K fotografiím v tomto Discord kanálu nemáš přístup.':'Fotografie teď nejsou dostupné.');}})
+   discordPhotos&&api('/club/photos').then(data=>{
+    if(!current())return;
+    const grid=portal.querySelector('.ubd-photo-grid');
+    if(!grid)return;
+    const status=portal.querySelector('.ubd-photo-status');
+    status.textContent='';
+    grid.replaceChildren();
+    if(data.channel!=='1561681762906800159'||!Array.isArray(data.photos))throw Error('Invalid gallery');
+    if(!data.photos.length){empty(grid,'V tomto kanálu zatím nejsou žádné dostupné fotografie.');return;}
+    for(const photo of data.photos.slice(0,3)){
+     if(!/^\/api\/ubd\/club\/photos\/\d{17,20}\/\d{17,20}$/.test(photo.image))throw Error('Invalid photo path');
+     const a=document.createElement('a');
+     a.href=photo.image;a.target='_blank';a.rel='noopener noreferrer';
+     a.setAttribute('aria-label','Otevřít fotografii od '+photo.author);
+     const img=image(photo.image,'Fotografie od '+photo.author),time=document.createElement('time');
+     time.dateTime=photo.at;
+     time.textContent=new Date(photo.at).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+     img.onerror=()=>{
+      if(!current()||!a.isConnected)return;
+      a.remove();
+      status.textContent='Některá fotografie už není dostupná. Oprávnění nebo příspěvek se mohly změnit.';
+     };
+     a.append(img,time);grid.append(a);
+    }
+   }).catch(error=>{
+    if(!current())return;
+    const grid=portal.querySelector('.ubd-photo-grid');
+    if(!grid)return;
+    portal.querySelector('.ubd-photo-status').textContent='';
+    empty(grid,error.status===403?'K fotografiím v tomto Discord kanálu nemáš přístup.':'Fotografie teď nejsou dostupné.');
+   })
   ]);
   if(current()&&(!location.hash||location.hash==='#'))timer=setTimeout(loadHome,45000);
  }
