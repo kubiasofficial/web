@@ -33,8 +33,9 @@ try{
  const status=async path=>evaluate('fetch('+JSON.stringify(path)+',{cache:"no-store"}).then(r=>r.status)');
  const checkReleaseHome=async(own,other)=>{
   await wait('!!document.querySelector(".ubd-home-hero")&&!document.querySelector("#portal").hidden','Release home '+own);
-  assert.equal(await evaluate('document.querySelector(".ubd-home-footer a")?.hash'),'#redm');
-  assert.equal(await evaluate('document.querySelectorAll(".ubd-voices,.ubd-home-cards,.ubd-master,.ubd-photos,.ubd-photo-grid").length'),0);
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".ubd-home-footer a")].map(a=>a.hash)'),['#redm','#atelier']);
+  assert.equal(await evaluate('document.querySelectorAll(".ubd-voices .ubd-empty,.ubd-master .ubd-empty,.ubd-photo-grid .ubd-empty").length'),3);
+  assert.equal(await evaluate('document.querySelectorAll(".ubd-master b,.ubd-home-cards img,.ubd-photo-grid a,.ubd-photo-grid img,.ubd-voice-row").length'),0);
   assert.equal(await evaluate('identity.owned.join(",")'),own);
   assert.equal(await status('/api/ubd/archive/lore/'+own),200);
   for(const path of ['/archive/lore/','/archive/download/','/editor/','/journal/entries/']){
@@ -47,15 +48,34 @@ try{
  if(release)await checkReleaseHome('nathaniel','vincent');
  else{
  await wait('!!document.querySelector(".ubd-home-hero")&&document.querySelectorAll(".ubd-photo-grid img").length===3','Home with authorized gallery');
- await wait('!!document.querySelector(".ubd-master-avatar")&&document.querySelectorAll(".ubd-voice-members span").length===2','Voice members and Text Master');
+ await wait('!!document.querySelector(".ubd-master-avatar")&&document.querySelectorAll(".ubd-voice-members span").length===4','Voice members and Text Master');
  await wait('[...document.querySelectorAll(".ubd-photo-grid img")].every(i=>i.naturalWidth>0)','Private photo bytes loaded');
  }
- assert.equal(await evaluate('document.querySelector(".user-identity").tagName'),'DIV','Profile is a static identity');
- await click('.user-identity');assert.equal(await evaluate('document.querySelector("#user-navigation").hidden'),true,'Profile never opens a menu');
+ assert.equal(await evaluate('document.querySelector(".user-identity").tagName'),'BUTTON');
+ assert.equal(await evaluate('document.documentElement.hasAttribute("data-personal-pointer")'),false);
+ await click('.user-trigger-portrait img');
+ assert.equal(await evaluate('document.querySelector("#user-navigation").hidden'),true,'Old menu stays hidden');
+ assert.ok(await visible('#ubd-logout'),'Avatar opens logout');
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+ assert.equal(await evaluate('document.querySelector("#ubd-logout").hidden'),true);
+ await wait('!!document.querySelector(".ubd-home-emblem canvas")','3D emblem');
  await evaluate('SeasonAtmosphere.configure("winter",80)');await sleep(100);
  assert.equal(await evaluate('SeasonAtmosphere.stats.mode'),'off','Winter snowfall is disabled');assert.equal(await evaluate('SeasonAtmosphere.stats.particles'),0);assert.equal(await evaluate('SeasonAtmosphere.stats.running'),false);
  await click('.ubd-bell');await wait('document.querySelector(".notification-dialog").open','Bell still opens notification settings');await evaluate('document.querySelector(".notification-dialog .dialog-close").click()');
- await screenshot('ubd-home-desktop');
+ const captureHome=async device=>{
+  if(!release){
+   await wait('document.querySelectorAll(".ubd-voice-row").length===2&&document.querySelectorAll(".ubd-photo-grid img").length===3','Two channels and three photos');
+   await evaluate('Promise.all([...document.querySelectorAll(".ubd-home img")].map(img=>{img.loading="eager";return img.decode()}))');
+   assert.ok(await evaluate('document.querySelector("aside[role=note]").textContent.includes("DEMO")'));
+   assert.ok(await evaluate('[...document.querySelectorAll(".ubd-photo-grid time")].every((t,i,all)=>!i||t.dateTime<all[i-1].dateTime)'));
+  }
+  await sleep(350);
+  const clip=await evaluate('({x:0,y:0,width:innerWidth,height:Math.max(innerHeight,document.documentElement.scrollHeight),scale:1})');
+  const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip});
+  fs.writeFileSync(path.join(qa,'ubd-home-'+(release?'empty-':'demo-')+device+'.png'),Buffer.from(shot.data,'base64'));
+ };
+ assert.ok(await evaluate('document.querySelectorAll(".ubd-card")[0].getBoundingClientRect().top===document.querySelectorAll(".ubd-card")[1].getBoundingClientRect().top'));
+ await captureHome('desktop');
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Desktop no overflow');
  assert.equal(await evaluate('!!document.querySelector(".ubd-home-hero").textContent.match(/428/)'),false);
  if(!release){
@@ -64,7 +84,7 @@ try{
  assert.ok(await evaluate('document.querySelector(".ubd-master p").textContent.startsWith("Od ")&&!document.querySelector(".ubd-home-cards").textContent.includes("7 dní")'));
  }
  await click('.ubd-menu-button');await wait('!document.querySelector(".ubd-menu").hidden','Holographic menu opens');
- await screenshot('ubd-menu-desktop');
+ await sleep(650);if(!release)await screenshot('ubd-menu-desktop');
  assert.equal(await evaluate('document.querySelectorAll(".ubd-menu a").length'),3);await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});assert.equal(await evaluate('document.activeElement.hash'),'#redm','Keyboard moves focus to RedM');
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
  assert.equal(await evaluate('document.activeElement===document.querySelector(".ubd-menu-button")'),true);
@@ -80,10 +100,10 @@ try{
  await evaluate('document.querySelector(".ubd-original-toggle").click()');assert.equal(await evaluate('document.querySelector("#profile").classList.contains("ubd-show-original")'),true);await evaluate('document.querySelector(".ubd-original-toggle").click()');
  await navigate('#katie');await wait('document.querySelector(".archive-denial").open','Unshared archive denied even for web owner');assert.equal(await evaluate('!!document.querySelector(".ubd-redm-shell")'),false);
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
- await size(390,844);await navigate();if(release)await checkReleaseHome('nathaniel','vincent');else await wait('document.querySelectorAll(".ubd-photo-grid img").length===3','Mobile Home');assert.ok(await visible('.ubd-bell'),'Mobile bell visible');await screenshot('ubd-home-mobile');
+ await size(390,844);await navigate();if(release)await checkReleaseHome('nathaniel','vincent');else await wait('document.querySelectorAll(".ubd-photo-grid img").length===3','Mobile Home');assert.ok(await visible('.ubd-bell'),'Mobile bell visible');await captureHome('mobile');
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Mobile Home no overflow');assert.equal(await evaluate('getComputedStyle(document.querySelector(".user-identity>span:last-child")).display'), 'block');
  if(!release){const rect=await evaluate('(()=>{const e=[...document.querySelectorAll(".ubd-card")].map(e=>e.getBoundingClientRect());return {first:e[0].bottom,second:e[1].top}})()');assert.ok(rect.second>rect.first,'Mobile cards stack');}
- await click('.ubd-menu-button');await screenshot('ubd-menu-mobile');await click('.ubd-menu a[href="#redm"]');await wait('!!document.querySelector(".ubd-redm-shell")','Mobile own RedM');await screenshot('ubd-redm-mobile');const full=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:390,height:2300,scale:1}});fs.writeFileSync(path.join(qa,'ubd-redm-mobile-reading.png'),Buffer.from(full.data,'base64'));
+ await click('.ubd-menu-button');if(!release)await screenshot('ubd-menu-mobile');await click('.ubd-menu a[href="#redm"]');await wait('!!document.querySelector(".ubd-redm-shell")','Mobile own RedM');await screenshot('ubd-redm-mobile');const full=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:390,height:2300,scale:1}});fs.writeFileSync(path.join(qa,'ubd-redm-mobile-reading.png'),Buffer.from(full.data,'base64'));
  assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Mobile RedM no overflow');
  const layout=await evaluate('(()=>{const c=document.querySelector(".ubd-character").getBoundingClientRect(),r=document.querySelector(".ubd-chapter-ring").getBoundingClientRect(),t=document.querySelector(".ubd-lore-reader").getBoundingClientRect();return{c:c.bottom,r:r.top,rb:r.bottom,t:t.top}})()');assert.ok(layout.c<=layout.r&&layout.rb<=layout.t,'Mobile portrait then ring then readable lore');
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".ubd-character>img")).animationName'),'none');
@@ -99,6 +119,18 @@ try{
  await navigate('#nathaniel');await wait('document.querySelector(".archive-denial").open','Second account cannot read Nathaniel');
  assert.equal(await evaluate('!!document.querySelector(".ubd-redm-shell")'),false);
  if(release){
+  await navigate();
+  await wait('!!document.querySelector(".ubd-home-footer")','Mobile Home after reload');
+  assert.equal(await evaluate('!!document.querySelector(".ubd-home-emblem canvas")'),false,'Reduced motion uses a static badge');
+  await click('.user-identity>span:last-child');
+  assert.ok(await visible('#ubd-logout'),'Nick opens logout');
+  await click('#ubd-logout');
+  await wait('!identity&&!document.querySelector("#selection").hidden','Logout returns to entry');
+  assert.ok(preview.requests.includes('/api/ubd/auth/logout'));
+  assert.equal(preview.sql.prepare('SELECT count(*) n FROM archive_sessions WHERE user_id=?').get(preview.other).n,0,'Session revoked in local Worker');
+  assert.ok(!(await send('Network.getCookies',{urls:[preview.url]})).cookies.some(c=>c.name==='__Host-ubd_session'));
+  await navigate();
+  assert.equal(await evaluate('identity'),null,'Session stays closed on reload');
   assert.deepEqual(preview.requests.filter(p=>p.startsWith('/api/ubd/club/')),[]);
   assert.equal(preview.sql.prepare("SELECT count(*) n FROM sqlite_master WHERE name LIKE 'clubhouse_%'").get().n,0);
   assert.equal(preview.controls.discordRequests.length,0);

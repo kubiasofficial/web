@@ -2,7 +2,13 @@ const UserChrome=(()=>{
  let host,nav,trigger,birthday,settings,birthdayKey=null,birthdayVersion=0,settingsVersion=0,restoreBirthdayFocus=null;
  const cake='<svg class="cake-icon" viewBox="0 0 48 48" aria-hidden="true"><path class="cake-flame" d="M24 3c-5 6-4 9 0 9s5-3 0-9Z"/><path d="M24 13v7M12 29v-7h24v7M8 29h32v14H8zM5 43h38M13 23c0 5 5 5 5 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 5 5 5 0M9 33c0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0"/></svg>';
  const bell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-2-3V9a4 4 0 0 0-8 0v5zM10 20h4M12 3v2"/></svg>';
- function closeMenu(focus=false){if(!host)return;host.classList.remove('user-menu-open');nav.hidden=true;nav.inert=true;nav.setAttribute('aria-hidden','true');if(focus)document.querySelector('.ubd-menu-button')?.focus({preventScroll:true});}
+ function closeMenu(focus=false){
+  if(!host)return;
+  const logout=host.querySelector('#ubd-logout');
+  if(logout)logout.hidden=true;
+  trigger?.setAttribute('aria-expanded','false');
+  if(focus)trigger?.focus({preventScroll:true});
+ }
  function closeBirthday(){birthdayVersion++;birthdayKey=null;if(birthday?.open)birthday.close();birthday?.querySelector('.birthday-content').replaceChildren();restoreBirthdayFocus?.focus({preventScroll:true});restoreBirthdayFocus=null;}
  function clearPrivate(){closeBirthday();settingsVersion++;if(settings?.open)settings.close();settings?.querySelector('form').reset();}
  function arrangeMenu(){
@@ -21,6 +27,11 @@ const UserChrome=(()=>{
   const trust=document.createElement('button');trust.type='button';trust.className='nav-trust';trust.innerHTML='<span class="menu-symbol" aria-hidden="true">♧</span>Komu důvěřuji';trust.onclick=()=>document.querySelector('.trust-open')?.click();nav.append(trust);
   nav.addEventListener('click',event=>{if(event.target.closest('a,button'))closeMenu(true);});
   document.addEventListener('pointerdown',event=>{if(!host.contains(event.target))closeMenu();});
+  host.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&trigger?.getAttribute('aria-expanded')==='true'){
+    event.preventDefault();event.stopPropagation();closeMenu(true);
+   }
+  });
   host.addEventListener('focusout',event=>{
    // During native mouse focus changes activeElement is briefly the body.
    // Keep the menu interactive until its destination receives focus/click.
@@ -35,13 +46,19 @@ const UserChrome=(()=>{
   for(const dialog of [settings,birthday])dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom){if(dialog===birthday)closeBirthday();else{settingsVersion++;settings.close();}}});
  }
  function account(){
-  closeMenu();nav.querySelector('.menu-logout')?.remove();clearPrivate();
+  closeMenu();host.querySelector('#ubd-logout')?.remove();clearPrivate();
   for(const selector of ['.portal-home','.cast-toggle','.notification-settings'])nav.querySelector(selector).hidden=!!identity?.restricted;
   if(!identity){trigger=null;return;}
   const avatar=accountControls.querySelector('img'),name=accountControls.querySelector('span'),logout=accountControls.querySelector('button');
-  trigger=document.createElement('div');trigger.className='user-identity';
+  trigger=document.createElement('button');trigger.type='button';trigger.className='user-identity';
+  trigger.setAttribute('aria-controls','ubd-logout');trigger.setAttribute('aria-expanded','false');
   const portrait=document.createElement('span');portrait.className='user-trigger-portrait';portrait.append(avatar);trigger.append(portrait,name);accountControls.replaceChildren(trigger);
-  logout.classList.add('menu-logout');nav.append(logout);arrangeMenu();refresh();
+  logout.id='ubd-logout';logout.hidden=true;logout.textContent='Odhlásit se';host.append(logout);
+  trigger.onclick=()=>{
+   if(!logout.hidden){closeMenu();return;}
+   logout.hidden=false;trigger.setAttribute('aria-expanded','true');
+  };
+  arrangeMenu();refresh();
  }
  function refresh(){
   RPCalendar.badges();

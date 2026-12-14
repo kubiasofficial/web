@@ -20,7 +20,15 @@ export async function createPreview(options={}){
  const prod='https://web-mocha-seven-71.vercel.app',env={ARCHIVE_DB:db,DISCORD_APPLICATION_ID:'1566440414007918622',DISCORD_GUILD_ID:'1561680787676467230',DISCORD_BOT_TOKEN:'test-only',CLUB_INGEST_SECRET:'test-only-shared-key-not-a-live-secret'},requests=[],errors=[],originalFetch=globalThis.fetch,controls={delay:options.delay||0,failSession:false,photosLocked:false,otherPhotosVisible:false};
  const guild=env.DISCORD_GUILD_ID,bot=env.DISCORD_APPLICATION_ID,photos='1561681762906800159',text='1561681714567323789',voice='1561680788418863219',avatar='https://cdn.discordapp.com/embed/avatars/0.png';
  const photoMessages=[3,2,1].map(n=>({id:'156168176290680016'+n,channel_id:photos,timestamp:new Date(Date.now()-(4-n)*3600000).toISOString(),author:{id:owner,username:'Test photo'},attachments:[{id:'156168176290680017'+n,url:'https://cdn.discordapp.com/attachments/'+photos+'/156168176290680017'+n+'/test.webp',content_type:'image/webp',size:10000}]}));
- if(options.fixtures){const now=Math.floor(Date.now()/1000);for(let n=0;n<6;n++)sql.prepare('INSERT INTO clubhouse_messages VALUES(?,?,?,?)').run('156168176290680018'+n,text,n<4?owner:other,now-n*90);for(const [key,state]of [['voice',{channels:[{id:voice,members:[owner,other]}],last:{id:voice,at:now}}],['started',{}],['heartbeat',{}]])sql.prepare('INSERT INTO clubhouse_state VALUES(?,?,?)').run(key,JSON.stringify(state),key==='started'?now-3600:now);}
+ const manifest=JSON.parse(fs.readFileSync(path.join(dist,'media-manifest.json'),'utf8'));
+ const portraits=new Map([[owner,'nathaniel'],[other,'vincent'],['100000000000000001','katie'],['100000000000000002','daniel']]);
+ const sampleNames=new Map([[owner,'kubiasofficial'],[other,'BuFu'],['100000000000000001','Luna'],['100000000000000002','Eda']]);
+ if(options.fixtures){
+  const now=Math.floor(Date.now()/1000);
+  const channels=[{id:voice,members:[owner,other]},{id:'1565078184565940245',members:['100000000000000001','100000000000000002']}];
+  for(let n=0;n<6;n++)sql.prepare('INSERT INTO clubhouse_messages VALUES(?,?,?,?)').run('156168176290680018'+n,text,n<4?'100000000000000001':other,now-n*90);
+  for(const [key,state]of [['voice',{channels,last:{id:voice,at:now}}],['started',{}],['heartbeat',{}]])sql.prepare('INSERT INTO clubhouse_state VALUES(?,?,?)').run(key,JSON.stringify(state),key==='started'?now-3600:now);
+ }
  if(release){
   delete env.CLUB_INGEST_SECRET;
   env.DISCORD_CLIENT_SECRET='local-simulation-only';
@@ -43,7 +51,12 @@ export async function createPreview(options={}){
    }
    if(![owner,other].some(id=>url.href==='https://discord.com/api/v10/guilds/'+guild+'/members/'+id))throw Error('Unexpected non-login request in release preview');
   }
-  if(url.hostname==='cdn.discordapp.com'&&url.pathname.startsWith('/attachments/')){const manifest=JSON.parse(fs.readFileSync(path.join(dist,'media-manifest.json'),'utf8')),photo=manifest['station-empty-v4.png'][0].url;return new Response(fs.readFileSync(path.join(dist,photo)),{headers:{'Content-Type':'image/webp'}});}
+  if(url.hostname==='cdn.discordapp.com'&&url.pathname.startsWith('/attachments/')){
+   const index=photoMessages.findIndex(message=>message.attachments[0].url===url.href);
+   const photo=[manifest['entrance-station-dusk-v1.png'][0].url,manifest['station-empty-v4.png'][0].url,manifest['archive-office.png'][0].url][index];
+   if(!photo)return new Response(null,{status:404});
+   return new Response(fs.readFileSync(path.join(dist,photo)),{headers:{'Content-Type':'image/webp'}});
+  }
   if(url.hostname==='discord.com'){
    const route=url.pathname.replace('/api/v10',''),id=route.split('/').at(-1);
    if(route==='/guilds/'+guild)return Response.json({id:guild,owner_id:owner});
@@ -53,12 +66,13 @@ export async function createPreview(options={}){
      ...(!controls.otherPhotosVisible?[{id:other,type:1,deny:'1024',allow:'0'}]:[]),
      ...(controls.photosLocked?[{id:guild,type:0,deny:'65536',allow:'0'}]:[])]},
     {id:text,guild_id:guild,type:0,name:'pokec',permission_overwrites:controls.hideText?[{id:other,type:1,deny:'1024',allow:'0'}]:[]},
-    ... [voice,'1565078184565940245','1561680788418863218','1561680788418863299'].map((id,index)=>({id,guild_id:guild,type:2,name:'Klubovna [TEST] '+index,permission_overwrites:controls.hideVoice?[{id:other,type:1,deny:'1024',allow:'0'}]:[]}))];
+    ... [voice,'1565078184565940245','1561680788418863218','1561680788418863299'].map((id,index)=>({id,guild_id:guild,type:2,name:options.fixtures?['Klubovna','Po práci','Herní koutek','Mimo výběr'][index]:'Klubovna [TEST] '+index,permission_overwrites:controls.hideVoice?[{id:other,type:1,deny:'1024',allow:'0'}]:[]}))];
    if(route==='/guilds/'+guild+'/channels')return Response.json(channels);
    if(route==='/channels/'+id)return Response.json(channels.find(c=>c.id===id)||{},{status:channels.some(c=>c.id===id)?200:404});
    if(route==='/channels/'+photos+'/messages')return Response.json(photoMessages);
    if(route.startsWith('/channels/'+photos+'/messages/'))return Response.json(photoMessages.find(m=>m.id===id)||{},{status:photoMessages.some(m=>m.id===id)?200:404});
    if(controls.failedMember===id)return Response.json({error:'Simulated rate limit'},{status:429});
+   if(options.fixtures&&sampleNames.has(id))return Response.json({user:{id,username:sampleNames.get(id),bot:false},nick:sampleNames.get(id),roles:[]});
    return Response.json({user:{id,username:id===owner?'kubiasofficial':id===other?'BuFu [TEST]':'Test player',bot:id===bot},nick:id===owner?'kubiasofficial':id===other?'BuFu [TEST]':'Test player',roles:id===bot?['bot-role']:[]});
   }throw Error('External backend access blocked: '+url.origin);};
  const baselineCache=new Map();
@@ -66,7 +80,13 @@ export async function createPreview(options={}){
  const server=createServer(async(req,res)=>{
   try{
    let pathname=new URL(req.url,'http://localhost').pathname;requests.push(pathname);
-   if(options.authFlow&&pathname.startsWith('/__test/snapshots/')){const name=pathname.slice('/__test/snapshots/'.length),allowed=['ubd-home-desktop.png','ubd-home-mobile.png','ubd-menu-desktop.png','ubd-menu-mobile.png','ubd-redm-desktop.png','ubd-redm-mobile.png','ubd-redm-mobile-reading.png'];if(!allowed.includes(name)){res.writeHead(404);res.end();return;}const file=path.join(web,'.qa',name);if(!fs.existsSync(file)){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'});res.end(fs.readFileSync(file));return;}
+   if(options.authFlow&&pathname.startsWith('/__test/snapshots/')){
+    const name=pathname.slice('/__test/snapshots/'.length);
+    if(!/^ubd-(home-(demo|empty)|menu|redm)-(desktop|mobile|mobile-reading)\.png$/.test(name)){res.writeHead(404);res.end();return;}
+    const file=path.join(web,'.qa',name);
+    if(!fs.existsSync(file)){res.writeHead(404);res.end();return;}
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'});res.end(fs.readFileSync(file));return;
+   }
    if(options.authFlow&&pathname==='/__test/account'){const who=new URL(req.url,'http://localhost').searchParams.get('who');res.writeHead(302,{Location:'/#','Set-Cookie':'__Host-ubd_session='+(who==='other'?otherToken:token)+'; Path=/; Secure; HttpOnly; SameSite=Lax'});res.end();return;}
    if(options.authFlow&&pathname==='/__test/discord-return'){
     if(release){
@@ -92,7 +112,20 @@ export async function createPreview(options={}){
     if(release&&pathname.startsWith('/api/ubd/club/'))throw Error('Release attempted a clubhouse API call');
     if(options.authFlow&&pathname==='/api/ubd/auth/session'&&req.headers.cookie?.includes('__Host-ubd_session=')){if(controls.delay)await new Promise(r=>setTimeout(r,controls.delay));if(controls.failSession){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Test session failure'}));return;}}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);const headers={...req.headers};if(headers.origin?.startsWith('http://localhost:'))headers.origin=prod;
+    if(options.fixtures&&options.keepDemoFresh&&pathname==='/api/ubd/club/summary'){
+     sql.prepare("UPDATE clubhouse_state SET updated_at=? WHERE key IN ('heartbeat','voice')").run(Math.floor(Date.now()/1000));
+    }
     const response=await worker.fetch(new Request(prod+req.url.replace('/api/ubd',''),{method:req.method,headers,...(chunks.length?{body:Buffer.concat(chunks)}:{})}),env);
+    if(options.fixtures&&pathname==='/api/ubd/club/summary'&&response.ok){
+     const data=await response.json();
+     const members=(data.voice?.channels||[]).flatMap(channel=>channel.members);
+     if(data.master?.leader)members.push(data.master.leader);
+     for(const member of members){
+      const key=portraits.get(member.id);
+      if(key)member.avatar=manifest['icon-'+key+'.png'][0].url;
+     }
+     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));return;
+    }
     const outgoing=Object.fromEntries(response.headers);
     if(response.headers.has('Set-Cookie'))outgoing['set-cookie']=response.headers.getSetCookie();
     if(outgoing.location){
@@ -108,7 +141,11 @@ export async function createPreview(options={}){
    let body=old&&(/^(index\.html|(?:app|site)\.[a-f0-9]{12}\.(js|css))$/.test(relative))?baseline(relative):fs.existsSync(filename)?fs.readFileSync(filename):null;
    if(!body){res.writeHead(404);res.end();return;}
    if(options.discordWidgets&&!release&&/^app(?:\.[0-9a-f]{12})?\.js$/.test(relative))body=body.toString().replace('const discordWidgets=false;','const discordWidgets=true;');
-   if(options.authFlow&&relative==='index.html')body=body.toString().replace('<body>','<body><aside role="note" style="position:fixed;bottom:6px;left:8px;z-index:20000;padding:5px 8px;border-radius:4px;background:#100b18df;color:#c5abdb;font:10px Arial;letter-spacing:.5px;pointer-events:none">LOKÁLNÍ NÁHLED · TESTOVACÍ DATA</aside>');
+   if(options.authFlow&&relative==='index.html'){
+    const label=options.fixtures?'DEMO · TESTOVACÍ DATA':release?'LOKÁLNÍ NÁHLED · BEZ ŽIVÝCH DAT':'LOKÁLNÍ NÁHLED · TESTOVACÍ DATA';
+    const demo=options.fixtures?'<style>.ubd-home h2::after{content:"DEMO";display:inline-block;vertical-align:middle;margin-left:9px;padding:4px 6px;border:1px solid #bd7eff80;border-radius:5px;font:700 10px Arial;letter-spacing:1px;color:#dfbaff;background:#70369163}</style>':'';
+    body=body.toString().replace('</head>',demo+'</head>').replace('<body>','<body><aside role="note" style="position:fixed;top:0;left:8px;z-index:20000;padding:1px 5px;border-radius:4px;background:#100b18ed;color:#dfc4ff;font:9px Arial;letter-spacing:.5px;pointer-events:none">'+label+'</aside>');
+   }
    const mime={'.html':'text/html;charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.txt':'text/plain'}[path.extname(filename)]||'application/octet-stream';res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'});res.end(body);
   }catch(error){errors.push(String(error));res.writeHead(500);res.end('Local preview error');}
  });
@@ -116,4 +153,4 @@ export async function createPreview(options={}){
  if(options.authFlow){const manifest=JSON.parse(fs.readFileSync(path.join(dist,'media-manifest.json'),'utf8')),avatar=url+'/'+manifest['icon-nathaniel.png'].find(v=>v.width>=160).url;sql.prepare('UPDATE archive_sessions SET avatar=? WHERE user_id=?').run(avatar,owner);}
  return{url,server,requests,errors,owner,other,token,otherToken,controls,sql,env,close(){server.closeAllConnections();server.close();sql.close();globalThis.fetch=originalFetch;}};
 }
-if(process.argv.includes('--serve')){const fixtures=process.argv.includes('--fixtures');const preview=await createPreview({authFlow:process.argv.includes('--auth-flow'),fixtures,release:!fixtures,discordWidgets:fixtures,delay:process.argv.includes('--auth-flow')?1000:0});console.log('LOCAL TEST PREVIEW: '+preview.url+' (local backend and simulated login only)');for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{preview.close();process.exit();});}
+if(process.argv.includes('--serve')){const fixtures=process.argv.includes('--fixtures');const preview=await createPreview({authFlow:true,fixtures,keepDemoFresh:fixtures,release:!fixtures,discordWidgets:fixtures,delay:process.argv.includes('--auth-flow')?1000:0});console.log('LOCAL TEST PREVIEW: '+preview.url+' (local backend and simulated login only)');for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{preview.close();process.exit();});}

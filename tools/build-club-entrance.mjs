@@ -19,7 +19,7 @@ let entrance=fs.readFileSync(path.join(web,'entrance.html'),'utf8').replace(/dat
 let html=fs.readFileSync(path.join(dist,'index.html'),'utf8').replace(/<main id="selection"[\s\S]*?<\/main>\s*/,entrance.trimEnd()+'\n');
 html=html.replace(/<title>[^<]*<\/title>/,'<title>Ústav bez dozoru · Vstup do klubovny</title>').replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="Ústav bez dozoru. Soukromá klubovna naší party. Vstup přes svůj Discord účet.">');fs.writeFileSync(path.join(dist,'index.html'),html);
 let app=fs.readFileSync(path.join(dist,'app.js'),'utf8');
-for(const[first,last,file]of [['const UserChrome=','const RestrictedAccess=','user-chrome.js'],['const SeasonLab=','const AtlasIcons=','public-weather.js']]){
+for(const[first,last,file]of [['const PersonalPointer=','const UserChrome=','pointer-runtime.js'],['const UserChrome=','const RestrictedAccess=','user-chrome.js'],['const SeasonLab=','const AtlasIcons=','public-weather.js']]){
  let a=app.indexOf(first);const b=app.indexOf(last,a);if(a<0||b<0)throw Error('Missing runtime boundaries: '+file);
  if(file==='public-weather.js')a=app.slice(0,a).replace(/(?:\/\/ The same renderer powers the personal portal and the isolated preview\.\s*)+$/,'').length;
  app=app.slice(0,a)+fs.readFileSync(path.join(web,file),'utf8')+'\n'+app.slice(b);

@@ -1134,14 +1134,11 @@ const PersonalPointer=(()=>{
  let initialized=false,account=null,key=null,theme=null,prefs={...defaults},dialog=null,overlay=null,opener=null,lastStamp=-1000,device='',storageKey='';
  const memory=new Map(),effects=new Set(),fine=matchMedia('(any-pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)'),down=new Map();
  const quietPage=()=>/^#manage(?:\/|$)/.test(location.hash);
- const uri=url=>'url("'+url+'") 2 1';
  function clear(){for(const e of effects)e.remove();effects.clear();down.clear();}
  function load(){let value=memory.get(account);try{const saved=storageKey?JSON.parse(localStorage.getItem(storageKey)):null;if(saved&&typeof saved==='object')value=saved;}catch{}prefs={...defaults};for(const k of Object.keys(defaults))if(typeof value?.[k]==='boolean')prefs[k]=value[k];}
  function apply(){
   const html=document.documentElement;delete html.dataset.personalPointer;
   html.style.removeProperty('--personal-cursor');html.style.removeProperty('--personal-link-cursor');
-  if(!theme||!prefs.cursor||!fine.matches||quietPage())return;
-  html.style.setProperty('--personal-cursor',uri(theme.normal));html.style.setProperty('--personal-link-cursor',uri(theme.link));html.dataset.personalPointer=key;
  }
  function sync(){
   const next=identity&&!identity.restricted?identity.user.id:null,nextKey=next?identity.owned.find(k=>Object.hasOwn(PERSONAL_POINTERS,k))||null:null;
@@ -1197,7 +1194,13 @@ const UserChrome=(()=>{
  let host,nav,trigger,birthday,settings,birthdayKey=null,birthdayVersion=0,settingsVersion=0,restoreBirthdayFocus=null;
  const cake='<svg class="cake-icon" viewBox="0 0 48 48" aria-hidden="true"><path class="cake-flame" d="M24 3c-5 6-4 9 0 9s5-3 0-9Z"/><path d="M24 13v7M12 29v-7h24v7M8 29h32v14H8zM5 43h38M13 23c0 5 5 5 5 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 5 5 5 0M9 33c0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0 0 5 6 5 6 0"/></svg>';
  const bell='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-2-3V9a4 4 0 0 0-8 0v5zM10 20h4M12 3v2"/></svg>';
- function closeMenu(focus=false){if(!host)return;host.classList.remove('user-menu-open');nav.hidden=true;nav.inert=true;nav.setAttribute('aria-hidden','true');if(focus)document.querySelector('.ubd-menu-button')?.focus({preventScroll:true});}
+ function closeMenu(focus=false){
+  if(!host)return;
+  const logout=host.querySelector('#ubd-logout');
+  if(logout)logout.hidden=true;
+  trigger?.setAttribute('aria-expanded','false');
+  if(focus)trigger?.focus({preventScroll:true});
+ }
  function closeBirthday(){birthdayVersion++;birthdayKey=null;if(birthday?.open)birthday.close();birthday?.querySelector('.birthday-content').replaceChildren();restoreBirthdayFocus?.focus({preventScroll:true});restoreBirthdayFocus=null;}
  function clearPrivate(){closeBirthday();settingsVersion++;if(settings?.open)settings.close();settings?.querySelector('form').reset();}
  function arrangeMenu(){
@@ -1216,6 +1219,11 @@ const UserChrome=(()=>{
   const trust=document.createElement('button');trust.type='button';trust.className='nav-trust';trust.innerHTML='<span class="menu-symbol" aria-hidden="true">♧</span>Komu důvěřuji';trust.onclick=()=>document.querySelector('.trust-open')?.click();nav.append(trust);
   nav.addEventListener('click',event=>{if(event.target.closest('a,button'))closeMenu(true);});
   document.addEventListener('pointerdown',event=>{if(!host.contains(event.target))closeMenu();});
+  host.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&trigger?.getAttribute('aria-expanded')==='true'){
+    event.preventDefault();event.stopPropagation();closeMenu(true);
+   }
+  });
   host.addEventListener('focusout',event=>{
    // During native mouse focus changes activeElement is briefly the body.
    // Keep the menu interactive until its destination receives focus/click.
@@ -1230,13 +1238,19 @@ const UserChrome=(()=>{
   for(const dialog of [settings,birthday])dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom){if(dialog===birthday)closeBirthday();else{settingsVersion++;settings.close();}}});
  }
  function account(){
-  closeMenu();nav.querySelector('.menu-logout')?.remove();clearPrivate();
+  closeMenu();host.querySelector('#ubd-logout')?.remove();clearPrivate();
   for(const selector of ['.portal-home','.cast-toggle','.notification-settings'])nav.querySelector(selector).hidden=!!identity?.restricted;
   if(!identity){trigger=null;return;}
   const avatar=accountControls.querySelector('img'),name=accountControls.querySelector('span'),logout=accountControls.querySelector('button');
-  trigger=document.createElement('div');trigger.className='user-identity';
+  trigger=document.createElement('button');trigger.type='button';trigger.className='user-identity';
+  trigger.setAttribute('aria-controls','ubd-logout');trigger.setAttribute('aria-expanded','false');
   const portrait=document.createElement('span');portrait.className='user-trigger-portrait';portrait.append(avatar);trigger.append(portrait,name);accountControls.replaceChildren(trigger);
-  logout.classList.add('menu-logout');nav.append(logout);arrangeMenu();refresh();
+  logout.id='ubd-logout';logout.hidden=true;logout.textContent='Odhlásit se';host.append(logout);
+  trigger.onclick=()=>{
+   if(!logout.hidden){closeMenu();return;}
+   logout.hidden=false;trigger.setAttribute('aria-expanded','true');
+  };
+  arrangeMenu();refresh();
  }
  function refresh(){
   RPCalendar.badges();
@@ -1359,11 +1373,24 @@ const ClubEntrance=(()=>{
 
 // UBD clubhouse UI. The session, archive endpoints and ownership checks stay authoritative.
 const Clubhouse=(()=>{
- // Release 1 runs on the existing Worker. Only enable after the Discord API is available.
+ // The layout is always visible. Only fetch data when the Worker supports /club.
  const discordWidgets=false;
  const logo=mediaURL('ubd-logo.png',320);
  let menuButton,menu,bell,homeUser='',generation=0,timer=0,ringKey='',ringIndex=0,turn=0,changing=false;
- const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const reduced=()=>motion.matches;
+ let badge=null,badgeVersion=0;
+ async function syncBadge(){
+  const version=++badgeVersion;
+  badge?.dispose();badge=null;
+  const target=portal.querySelector('.ubd-home-emblem');
+  if(!target||portal.hidden||!identity||document.hidden||reduced())return;
+  const img=target.querySelector('img');
+  try{
+   const [scene]=await Promise.all([import('./'+document.querySelector('#selection').dataset.hologramModule),img.decode()]);
+   if(version===badgeVersion&&target.isConnected)badge=scene.mountBadge(target,img);
+  }catch{/* Leave the existing static badge in place. */}
+ }
  const icons={home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/>',redm:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6Z"/>',ranks:'<path d="M3 21V11h6v10M9 21V5h6v16M15 21V9h6v12"/>',headphones:'<path d="M4 14V11a8 8 0 0 1 16 0v3M4 12H2v8h5v-8Zm16 0h2v8h-5v-8Z"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',camera:'<path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/>'};
  const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
  const projector=()=>'<div class="ubd-projector" aria-hidden="true"><i></i><span></span></div>';
@@ -1379,6 +1406,13 @@ const Clubhouse=(()=>{
  }
  function init(){
   SeasonAtmosphere.disableSnow();
+  new MutationObserver(syncBadge).observe(portal,{childList:true,attributeFilter:['hidden']});
+  motion.addEventListener('change',syncBadge);
+  document.addEventListener('visibilitychange',syncBadge);
+  if(discordWidgets)document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){clearTimeout(timer);generation++;return;}
+   if(identity?.user.id===homeUser&&!portal.hidden&&portal.querySelector('.ubd-home-cards'))loadHome();
+  });
   const header=document.querySelector('.masthead');menuButton=document.createElement('button');menuButton.type='button';menuButton.className='ubd-menu-button';menuButton.innerHTML='<span aria-hidden="true">☰</span> Menu';menuButton.setAttribute('aria-expanded','false');menuButton.setAttribute('aria-controls','ubd-navigation');menuButton.hidden=true;
   menu=document.createElement('nav');menu.id='ubd-navigation';menu.className='ubd-menu';menu.hidden=true;menu.setAttribute('aria-label','Hlavní navigace');
   menu.innerHTML=[['#','home','Domů'],['#redm','redm','RedM'],['#zebricky','ranks','Žebříčky']].map(([href,name,label])=>'<a href="'+href+'">'+icon(name)+'<span>'+label+'</span>'+(name==='ranks'?'<small>Připravujeme</small>':'')+'</a>').join('');
@@ -1400,10 +1434,32 @@ const Clubhouse=(()=>{
   clearTimeout(timer);if(discordWidgets)timer=setTimeout(()=>{if(identity?.user.id===homeUser&&!document.hidden&&(!location.hash||location.hash==='#'))loadHome();},0);
  }
  function discordPanels(){
-  return '<div class="ubd-home-cards"><section class="ubd-card" aria-labelledby="voice-heading"><header>'+icon('headphones')+'<h2 id="voice-heading">Kdo je v hovoru</h2></header><div class="ubd-voices" aria-live="polite"><p class="ubd-empty">Načítám hlasovky…</p></div></section><section class="ubd-card" aria-labelledby="master-heading"><header>'+icon('mail')+'<h2 id="master-heading">Největší Text Master</h2></header><div class="ubd-master" aria-live="polite"><p class="ubd-empty">Načítám přehled…</p></div><p class="ubd-card-note">Pouze vybraný kanál · bez botů</p></section></div><section class="ubd-photos" aria-labelledby="photos-heading"><header><h2 id="photos-heading">Poslední fotografie</h2><a href="#atelier">Otevřít ateliér ↗</a></header><p>Z našeho Discordu · od nejnovějších</p><div class="ubd-photo-grid"><p class="ubd-empty">Načítám fotografie…</p></div><p class="ubd-photo-status" role="status"></p></section>';
+  return `<div class="ubd-home-cards">
+   <section class="ubd-card" aria-labelledby="voice-heading">
+    <header>${icon('headphones')}<h2 id="voice-heading">Kdo je v hovoru</h2></header>
+    <div class="ubd-voices" aria-live="polite"><p class="ubd-empty">${discordWidgets?'Načítám hlasovky…':'Hlasové kanály zatím nejsou propojené s klubovnou.'}</p></div>
+   </section>
+   <section class="ubd-card" aria-labelledby="master-heading">
+    <header>${icon('mail')}<h2 id="master-heading">Největší Text Master</h2></header>
+    <div class="ubd-master" aria-live="polite"><p class="ubd-empty">${discordWidgets?'Načítám přehled…':'Počítání zpráv zatím nezačalo.'}</p></div>
+    <p class="ubd-card-note"></p>
+   </section>
+  </div>
+  <section class="ubd-photos" aria-labelledby="photos-heading">
+   <header><h2 id="photos-heading">Poslední fotografie</h2></header>
+   <p>Z našeho Discordu · od nejnovějších</p>
+   <div class="ubd-photo-grid"><p class="ubd-empty">${discordWidgets?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
+   <p class="ubd-photo-status" role="status"></p>
+  </section>
+  <nav class="ubd-home-footer" aria-label="Další části klubovny">
+   <a href="#redm">${icon('redm')} RedM archiv <span>→ Postavy a lore</span></a>
+   <a href="#atelier">${icon('camera')} Fotografický ateliér ↗</a>
+  </nav>`;
  }
  function home(load=true){
-  portal.classList.add('ubd-home');portal.innerHTML='<section class="ubd-home-hero"><div><p class="ubd-eyebrow">TVOJE PARTA. TVOJE MÍSTO.</p><h1></h1><p class="ubd-intro">Dobré místo pro naši partu.</p></div><div class="ubd-home-emblem"><img src="'+logo+'" alt="Logo Ústavu bez dozoru" width="180" height="180">'+projector()+'</div></section>'+(discordWidgets?discordPanels():'')+'<footer class="ubd-home-footer"><a href="#redm">'+icon('redm')+' RedM archiv <span>→ Postavy a lore</span></a>'+(discordWidgets?'':'<a href="#atelier">'+icon('camera')+' Otevřít ateliér ↗</a>')+'<small>Soukromá klubovna naší party</small></footer>';
+  portal.classList.add('ubd-home');
+  portal.innerHTML='<section class="ubd-home-hero"><div><p class="ubd-eyebrow">TVOJE PARTA. TVOJE MÍSTO.</p><h1></h1><p class="ubd-intro">Dobré místo pro naši partu.</p></div><div class="ubd-home-emblem"><img src="'+logo+'" alt="Logo Ústavu bez dozoru" width="180" height="180">'+projector()+'</div></section>'+
+   discordPanels();
   portal.querySelector('h1').textContent='Vítej zpátky, '+identity.user.name+'.';if(load&&discordWidgets)loadHome();
  }
  function empty(host,text){host.replaceChildren();const p=document.createElement('p');p.className='ubd-empty';p.textContent=text;host.append(p);}

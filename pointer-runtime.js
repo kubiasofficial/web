@@ -3,14 +3,11 @@ const PersonalPointer=(()=>{
  let initialized=false,account=null,key=null,theme=null,prefs={...defaults},dialog=null,overlay=null,opener=null,lastStamp=-1000,device='',storageKey='';
  const memory=new Map(),effects=new Set(),fine=matchMedia('(any-pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)'),down=new Map();
  const quietPage=()=>/^#manage(?:\/|$)/.test(location.hash);
- const uri=url=>'url("'+url+'") 2 1';
  function clear(){for(const e of effects)e.remove();effects.clear();down.clear();}
  function load(){let value=memory.get(account);try{const saved=storageKey?JSON.parse(localStorage.getItem(storageKey)):null;if(saved&&typeof saved==='object')value=saved;}catch{}prefs={...defaults};for(const k of Object.keys(defaults))if(typeof value?.[k]==='boolean')prefs[k]=value[k];}
  function apply(){
   const html=document.documentElement;delete html.dataset.personalPointer;
   html.style.removeProperty('--personal-cursor');html.style.removeProperty('--personal-link-cursor');
-  if(!theme||!prefs.cursor||!fine.matches||quietPage())return;
-  html.style.setProperty('--personal-cursor',uri(theme.normal));html.style.setProperty('--personal-link-cursor',uri(theme.link));html.dataset.personalPointer=key;
  }
  function sync(){
   const next=identity&&!identity.restricted?identity.user.id:null,nextKey=next?identity.owned.find(k=>Object.hasOwn(PERSONAL_POINTERS,k))||null:null;
