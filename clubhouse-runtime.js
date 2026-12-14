@@ -40,8 +40,7 @@ const Clubhouse=(()=>{
   if(discordPhotos||discordWidgets)document.addEventListener('visibilitychange',()=>{
    if(document.hidden){
     clearTimeout(timer);generation++;
-    const grid=portal.querySelector('.ubd-photo-grid');
-    if(discordPhotos&&grid)empty(grid,'Načítám fotografie…');
+    stopGallery();
     return;
    }
    if(identity?.user.id===homeUser&&!portal.hidden&&portal.querySelector('.ubd-home-cards'))loadHome();
@@ -81,8 +80,7 @@ const Clubhouse=(()=>{
   <section class="ubd-photos" aria-labelledby="photos-heading">
    <header><h2 id="photos-heading">Poslední fotografie</h2></header>
    <p>Z našeho Discordu · od nejnovějších</p>
-   <div class="ubd-photo-grid"><p class="ubd-empty">${discordPhotos?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
-   <p class="ubd-photo-status" role="status"></p>
+   <div class="ubd-photo-grid" aria-live="polite" aria-busy="${discordPhotos}"><p class="ubd-empty">${discordPhotos?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
   </section>
   <nav class="ubd-home-footer" aria-label="Další části klubovny">
    <a href="#redm">${icon('redm')} RedM archiv <span>→ Postavy a lore</span></a>
@@ -111,6 +109,72 @@ const Clubhouse=(()=>{
   if(data.collecting)note.textContent='Zatím sbíráme data · bez botů';
   host.replaceChildren(image(leader.avatar,'Profilovka: '+leader.name,'ubd-master-avatar'),body);
  }
+ let pendingPhotos=null;
+ function stopGallery(){
+  pendingPhotos?.abort();
+  pendingPhotos=null;
+ }
+ async function photoCard(photo,signal){
+  const res=await fetch(photo.image,{credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',signal});
+  if(res.status===401||res.status===403)throw Object.assign(Error('Gallery access denied'),{status:res.status});
+  if(!res.ok||!/^image\/(?:png|jpeg|webp|gif|avif)(?:;|$)/i.test(res.headers.get('Content-Type')||''))return null;
+  const blob=await res.blob();
+  if(!blob.size||blob.size>8*1024*1024)return null;
+  const img=new Image(),src=URL.createObjectURL(blob);
+  img.alt='Fotografie od '+photo.author;
+  try{img.src=src;await img.decode();}finally{URL.revokeObjectURL(src);}
+  const link=document.createElement('a'),time=document.createElement('time');
+  link.href=photo.image;link.target='_blank';link.rel='noopener noreferrer';
+  link.setAttribute('aria-label','Otevřít fotografii od '+photo.author);
+  time.dateTime=photo.at;
+  time.textContent=new Date(photo.at).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+  link.append(img,time);
+  return link;
+ }
+ async function loadGallery(current){
+  const grid=portal.querySelector('.ubd-photo-grid');
+  if(!grid)return;
+  stopGallery();
+  const controller=pendingPhotos=new AbortController();
+  const active=()=>current()&&grid.isConnected&&!controller.signal.aborted;
+  const failed='Fotky se nepodařilo načíst';
+  const message=text=>{if(grid.children.length!==1||grid.firstElementChild?.textContent!==text)empty(grid,text);};
+  try{
+   const data=await api('/club/photos',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   if(!active())return;
+   if(data.channel!=='1561681762906800159'||!Array.isArray(data.photos))throw Error('Invalid gallery');
+   const photos=data.photos.slice(0,3);
+   if(!photos.length){message('V tomto kanálu zatím nejsou žádné dostupné fotografie.');return;}
+   if(photos.some(p=>typeof p?.image!=='string'||!/^\/api\/ubd\/club\/photos\/\d{17,20}\/\d{17,20}$/.test(p.image)))throw Error('Invalid image');
+   // Reuse only cards still present in the newly authorized list for this account.
+   const previous=new Map([...grid.querySelectorAll('a')].map(a=>[a.pathname,a]));
+   for(const [path,link] of previous)if(!photos.some(p=>p.image===path))link.remove();
+   if(!grid.childElementCount)message('Načítám fotografie…');
+   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(25000)]);
+   const cards=await Promise.all(photos.map(async photo=>{
+    const old=previous.get(photo.image);
+    if(old)return old;
+    try{return await photoCard(photo,signal);}
+    catch(error){
+     if(error.status===401||error.status===403)throw error;
+     return null;
+    }
+   }));
+   if(!active())return;
+   const loaded=cards.filter(Boolean);
+   if(!loaded.length){message(failed);return;}
+   if(loaded.length!==grid.children.length||loaded.some((link,i)=>link!==grid.children[i]))grid.replaceChildren(...loaded);
+  }catch(error){
+   if(!active())return;
+   message(error.status===401||error.status===403?'K fotografiím v tomto Discord kanálu nemáš přístup.':failed);
+   controller.abort();
+  }finally{
+   if(pendingPhotos===controller){
+    pendingPhotos=null;
+    if(grid.getAttribute('aria-busy')==='true')grid.setAttribute('aria-busy','false');
+   }
+  }
+ }
  async function loadHome(){
   if(!discordPhotos&&!discordWidgets)return;
   clearTimeout(timer);const version=++generation,user=identity?.user.id;
@@ -122,41 +186,11 @@ const Clubhouse=(()=>{
     else empty(voices,data.voice?.state==='empty'?'Teď nikdo není v hovoru.':data.voice?.state==='collecting'?'Zatím sbíráme data.':'Stav hovoru teď není dostupný.');
     renderMaster(master,data.master);
    }).catch(()=>{if(!current())return;const note=portal.querySelector('.ubd-card-note');if(note)note.textContent='Pouze vybraný kanál · bez botů';for(const cls of ['.ubd-voices','.ubd-master']){const host=portal.querySelector(cls);if(host)empty(host,'Data teď nejsou dostupná. Zkus to později.');}}),
-   discordPhotos&&api('/club/photos').then(data=>{
-    if(!current())return;
-    const grid=portal.querySelector('.ubd-photo-grid');
-    if(!grid)return;
-    const status=portal.querySelector('.ubd-photo-status');
-    status.textContent='';
-    grid.replaceChildren();
-    if(data.channel!=='1561681762906800159'||!Array.isArray(data.photos))throw Error('Invalid gallery');
-    if(!data.photos.length){empty(grid,'V tomto kanálu zatím nejsou žádné dostupné fotografie.');return;}
-    for(const photo of data.photos.slice(0,3)){
-     if(!/^\/api\/ubd\/club\/photos\/\d{17,20}\/\d{17,20}$/.test(photo.image))throw Error('Invalid photo path');
-     const a=document.createElement('a');
-     a.href=photo.image;a.target='_blank';a.rel='noopener noreferrer';
-     a.setAttribute('aria-label','Otevřít fotografii od '+photo.author);
-     const img=image(photo.image,'Fotografie od '+photo.author),time=document.createElement('time');
-     time.dateTime=photo.at;
-     time.textContent=new Date(photo.at).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
-     img.onerror=()=>{
-      if(!current()||!a.isConnected)return;
-      a.remove();
-      status.textContent='Některá fotografie už není dostupná. Oprávnění nebo příspěvek se mohly změnit.';
-     };
-     a.append(img,time);grid.append(a);
-    }
-   }).catch(error=>{
-    if(!current())return;
-    const grid=portal.querySelector('.ubd-photo-grid');
-    if(!grid)return;
-    portal.querySelector('.ubd-photo-status').textContent='';
-    empty(grid,error.status===403?'K fotografiím v tomto Discord kanálu nemáš přístup.':'Fotografie teď nejsou dostupné.');
-   })
+   discordPhotos&&loadGallery(current)
   ]);
   if(current()&&(!location.hash||location.hash==='#'))timer=setTimeout(loadHome,45000);
  }
- function purge(){generation++;clearTimeout(timer);homeUser='';ringKey='';ringIndex=0;closeMenu();document.body.classList.remove('ubd-view');profile.classList.remove('ubd-redm','ubd-show-original');profile.querySelector('.ubd-redm-shell')?.remove();if(portal.querySelector('.ubd-home-hero')){portal.replaceChildren();portal.hidden=true;}portal.classList.remove('ubd-home');}
+ function purge(){stopGallery();generation++;clearTimeout(timer);homeUser='';ringKey='';ringIndex=0;closeMenu();document.body.classList.remove('ubd-view');profile.classList.remove('ubd-redm','ubd-show-original');profile.querySelector('.ubd-redm-shell')?.remove();if(portal.querySelector('.ubd-home-hero')){portal.replaceChildren();portal.hidden=true;}portal.classList.remove('ubd-home');}
  async function routeClub(){
   const hash=location.hash;const special=hash==='#redm'||hash==='#zebricky';
   if(!special){document.body.classList.toggle('ubd-view',!hash||hash==='#');return false;}

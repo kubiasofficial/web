@@ -105,12 +105,13 @@ body.ubd-app #portal.ubd-home{max-width:1360px;padding-top:12px}
 .ubd-master strong{font-size:21px}
 .ubd-master b{font-size:clamp(27px,2.7vw,39px);line-height:1.15}
 .ubd-card-note{margin-top:12px}
-.ubd-card-note:empty,.ubd-photo-status:empty{display:none}
-.ubd-photos{margin-top:22px}
+.ubd-card-note:empty{display:none}
+.ubd-photos{margin-top:22px;container-type:inline-size}
 .ubd-photos>p{margin:4px 0 12px}
-.ubd-photo-grid{min-height:0;gap:16px}
-.ubd-photo-grid>a{aspect-ratio:2.4}
-.ubd-photo-grid .ubd-empty{padding:23px;background:#1a10256e;border:1px solid #734a954f}
+.ubd-photo-grid{box-sizing:border-box;min-height:0;height:160px;height:clamp(128px,calc((100cqw - 32px)/7.2),190px);grid-template-rows:minmax(0,1fr);gap:16px}
+.ubd-photo-grid>a{width:100%;height:100%;aspect-ratio:auto;box-sizing:border-box;min-width:0}
+.ubd-photo-grid img{display:block}
+.ubd-photo-grid .ubd-empty{display:grid;place-items:center;box-sizing:border-box;height:100%;padding:16px;text-align:center;background:#1a10256e;border:1px solid #734a954f}
 .ubd-home-footer{margin:17px 0 0;padding:12px 0 24px}
 .ubd-home-footer>a{min-height:44px}
 .ubd-home-footer>a:hover{color:white}
@@ -132,8 +133,8 @@ body.ubd-app #portal.ubd-home{max-width:1360px;padding-top:12px}
  .ubd-voice-row>strong{flex:0 1 77px}
  .ubd-voice-members{flex:1 1 145px}
  .ubd-master strong{font-size:18px}
- .ubd-photo-grid{grid-auto-columns:85%;grid-auto-flow:column;grid-template-columns:none;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#895bb1 transparent;padding:4px 4px 10px;margin:0 -4px}
- .ubd-photo-grid>a{aspect-ratio:1.9;scroll-snap-align:start}
+ .ubd-photo-grid{height:180px;height:clamp(156px,calc(44.74cqw + 20px),340px);grid-auto-columns:85%;grid-auto-flow:column;grid-template-columns:none;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#895bb1 transparent;padding:4px 4px 10px;margin:0 -4px}
+ .ubd-photo-grid>a{scroll-snap-align:start}
  .ubd-photo-grid:has(.ubd-empty){display:block}
  .ubd-home-footer{gap:4px;flex-direction:row;align-items:center;flex-wrap:wrap}
  .ubd-home-footer>a{gap:6px;font-size:13px}
