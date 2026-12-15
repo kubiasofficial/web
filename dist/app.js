@@ -1454,11 +1454,7 @@ const Clubhouse=(()=>{
    <header><h2 id="photos-heading">Poslední fotografie</h2></header>
    <p>Z našeho Discordu · od nejnovějších</p>
    <div class="ubd-photo-grid" aria-live="polite" aria-busy="${discordPhotos}"><p class="ubd-empty">${discordPhotos?'Načítám fotografie…':'Fotografie se tu objeví po propojení s Discordem.'}</p></div>
-  </section>
-  <nav class="ubd-home-footer" aria-label="Další části klubovny">
-   <a href="#redm">${icon('redm')} RedM archiv <span>→ Postavy a lore</span></a>
-   <a href="#atelier">${icon('camera')} Fotografický ateliér ↗</a>
-  </nav>`;
+  </section>`;
  }
  function home(load=true){
   portal.classList.add('ubd-home');

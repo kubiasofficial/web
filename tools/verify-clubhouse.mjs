@@ -33,7 +33,7 @@ try{
  const status=async path=>evaluate('fetch('+JSON.stringify(path)+',{cache:"no-store"}).then(r=>r.status)');
  const checkReleaseHome=async(own,other)=>{
   await wait('!!document.querySelector(".ubd-home-hero")&&!document.querySelector("#portal").hidden','Release home '+own);
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".ubd-home-footer a")].map(a=>a.hash)'),['#redm','#atelier']);
+  assert.equal(await evaluate('document.querySelector(".ubd-home-footer")===null'),true);
   assert.equal(await evaluate('document.querySelectorAll(".ubd-voices .ubd-empty,.ubd-master .ubd-empty,.ubd-photo-grid .ubd-empty").length'),3);
   assert.equal(await evaluate('document.querySelectorAll(".ubd-master b,.ubd-home-cards img,.ubd-photo-grid a,.ubd-photo-grid img,.ubd-voice-row").length'),0);
   assert.equal(await evaluate('identity.owned.join(",")'),own);
@@ -120,7 +120,7 @@ try{
  assert.equal(await evaluate('!!document.querySelector(".ubd-redm-shell")'),false);
  if(release){
   await navigate();
-  await wait('!!document.querySelector(".ubd-home-footer")','Mobile Home after reload');
+  await wait('!!document.querySelector(".ubd-photos")','Mobile Home after reload');
   assert.equal(await evaluate('!!document.querySelector(".ubd-home-emblem canvas")'),false,'Reduced motion uses a static badge');
   await click('.user-identity>span:last-child');
   assert.ok(await visible('#ubd-logout'),'Nick opens logout');
