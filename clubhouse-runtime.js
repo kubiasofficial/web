@@ -119,8 +119,9 @@ const Clubhouse=(()=>{
   try{data=await api('/club/text-master');}catch{data={state:'unavailable'};}
   if(current()&&host.isConnected)renderMaster(host,data);
  }
- let pendingPhotos=null;
+ let pendingPhotos=null,photoTimer=0;
  function stopGallery(){
+  clearTimeout(photoTimer);
   pendingPhotos?.abort();
   pendingPhotos=null;
  }
@@ -141,10 +142,12 @@ const Clubhouse=(()=>{
   link.append(img,time);
   return link;
  }
- async function loadGallery(current){
+ async function loadGallery(current,retry=false){
   const grid=portal.querySelector('.ubd-photo-grid');
-  if(!grid)return;
+  if(!current()||!grid)return;
   stopGallery();
+  const started=performance.now();
+  let retrySoon=false;
   const controller=pendingPhotos=new AbortController();
   const active=()=>current()&&grid.isConnected&&!controller.signal.aborted;
   const failed='Fotky se nepodařilo načíst';
@@ -160,20 +163,34 @@ const Clubhouse=(()=>{
    const previous=new Map([...grid.querySelectorAll('a')].map(a=>[a.pathname,a]));
    for(const [path,link] of previous)if(!photos.some(p=>p.image===path))link.remove();
    if(!grid.childElementCount)message('Načítám fotografie…');
+   // Keep decoded links in Discord order even if the last download finishes first.
+   const cards=photos.map(p=>previous.get(p.image));
+   const render=()=>{
+    const loaded=cards.filter(Boolean);
+    if(!loaded.length)return;
+    grid.querySelector('.ubd-empty')?.remove();
+    loaded.forEach((card,i)=>{
+     if(grid.children[i]!==card)grid.insertBefore(card,grid.children[i]||null);
+    });
+   };
+   render();
    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(25000)]);
-   const cards=await Promise.all(photos.map(async photo=>{
-    const old=previous.get(photo.image);
-    if(old)return old;
-    try{return await photoCard(photo,signal);}
+   await Promise.all(photos.map(async (photo,i)=>{
+    if(cards[i])return;
+    try{
+     const card=await photoCard(photo,signal);
+     if(!active()||!card)return;
+     cards[i]=card;
+     render();
+     if(i===0)grid.scrollLeft=0;
+    }
     catch(error){
      if(error.status===401||error.status===403)throw error;
-     return null;
     }
    }));
    if(!active())return;
-   const loaded=cards.filter(Boolean);
-   if(!loaded.length){message(failed);return;}
-   if(loaded.length!==grid.children.length||loaded.some((link,i)=>link!==grid.children[i]))grid.replaceChildren(...loaded);
+   if(!cards.some(Boolean))message(failed);
+   retrySoon=!retry&&cards.some(card=>!card);
   }catch(error){
    if(!active())return;
    message(error.status===401||error.status===403?'K fotografiím v tomto Discord kanálu nemáš přístup.':failed);
@@ -182,18 +199,25 @@ const Clubhouse=(()=>{
    if(pendingPhotos===controller){
     pendingPhotos=null;
     if(grid.getAttribute('aria-busy')==='true')grid.setAttribute('aria-busy','false');
+    // Reauthorize the list before retrying. Never overlap polls or poll a hidden tab.
+    if(current()&&grid.isConnected){
+     const delay=retrySoon?4000:Math.max(4000,15000-(performance.now()-started));
+     photoTimer=setTimeout(()=>loadGallery(current,retrySoon),delay);
+    }
    }
   }
  }
  async function loadHome(){
   if(!discordPhotos&&!discordWidgets)return;
   clearTimeout(timer);const version=++generation,user=identity?.user.id;
-  const current=()=>version===generation&&identity?.user.id===user&&!document.hidden;
-  await Promise.allSettled([
-   loadTextMaster(current),
-   discordPhotos&&loadGallery(current)
-  ]);
-  if(current()&&(!location.hash||location.hash==='#'))timer=setTimeout(loadHome,45000);
+  const current=()=>version===generation&&identity?.user.id===user&&!document.hidden&&!portal.hidden&&(!location.hash||location.hash==='#');
+  if(!current())return;
+  async function refreshMaster(){
+   if(!current())return;
+   await loadTextMaster(current);
+   if(current())timer=setTimeout(refreshMaster,45000);
+  }
+  await Promise.allSettled([refreshMaster(),discordPhotos&&loadGallery(current)]);
  }
  function purge(){stopGallery();generation++;clearTimeout(timer);homeUser='';ringKey='';ringIndex=0;closeMenu();document.body.classList.remove('ubd-view');profile.classList.remove('ubd-redm','ubd-show-original');profile.querySelector('.ubd-redm-shell')?.remove();if(portal.querySelector('.ubd-home-hero')){portal.replaceChildren();portal.hidden=true;}portal.classList.remove('ubd-home');}
  async function routeClub(){
