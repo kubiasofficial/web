@@ -73,7 +73,7 @@ const Clubhouse=(()=>{
    </section>
    <section class="ubd-card" aria-labelledby="master-heading">
     <header>${icon('mail')}<h2 id="master-heading">Největší Text Master</h2></header>
-    <div class="ubd-master" aria-live="polite"><p class="ubd-empty">${discordWidgets?'Načítám přehled…':'Počítání zpráv zatím nezačalo.'}</p></div>
+    <div class="ubd-master" aria-live="polite"><p class="ubd-empty">Načítám přehled…</p></div>
     <p class="ubd-card-note"></p>
    </section>
   </div>
@@ -98,16 +98,26 @@ const Clubhouse=(()=>{
   const note=portal.querySelector('.ubd-card-note');
   note.textContent='Pouze vybraný kanál · bez botů';
   if(!data||data.state==='unavailable')return empty(host,'Přehled teď není dostupný.');
-  if(!Number.isInteger(data.since))return empty(host,'Zatím sbíráme data.');
-  const period=data.collecting?'Od '+new Date(data.since*1000).toLocaleString('cs-CZ',{dateStyle:'short',timeStyle:'short'}):'Za posledních 7 dní';
-  if(!data.leader)return empty(host,data.collecting?'Zatím sbíráme data. '+period+' zatím žádná zpráva.':'Za posledních 7 dní tu nikdo nepsal.');
+  if(data.state==='collecting')return empty(host,'Čekáme na první přepočet.');
+  if(!['ready','empty'].includes(data.state)||!Number.isInteger(data.since)||!Number.isInteger(data.until)||
+     data.until-data.since!==604800||data.state==='ready'&&(!data.leader?.name||!Number.isInteger(data.leader.count)||data.leader.count<1))
+   return empty(host,'Neúplná data · čekáme na další přepočet.');
+  note.textContent='Aktualizováno v '+new Date(data.until*1000).toLocaleTimeString('cs-CZ',{timeZone:'Europe/Prague',timeStyle:'short'})+' · pouze vybraný kanál · bez botů';
+  const period='Za posledních 7 dní';
+  if(data.state==='empty')return empty(host,'Za posledních 7 dní tu nikdo nepsal.');
   const {leader}=data;
   const body=document.createElement('div'),name=document.createElement('strong'),count=document.createElement('b'),range=document.createElement('p');
   name.textContent=leader.name;
   count.textContent=new Intl.NumberFormat('cs-CZ').format(leader.count)+' '+({one:'zpráva',few:'zprávy'}[new Intl.PluralRules('cs-CZ').select(leader.count)]||'zpráv');
   range.textContent=period;body.append(name,count,range);
-  if(data.collecting)note.textContent='Zatím sbíráme data · bez botů';
   host.replaceChildren(image(leader.avatar,'Profilovka: '+leader.name,'ubd-master-avatar'),body);
+ }
+ async function loadTextMaster(current){
+  const host=portal.querySelector('.ubd-master');
+  if(!host)return;
+  let data;
+  try{data=await api('/club/text-master');}catch{data={state:'unavailable'};}
+  if(current()&&host.isConnected)renderMaster(host,data);
  }
  let pendingPhotos=null;
  function stopGallery(){
@@ -180,12 +190,7 @@ const Clubhouse=(()=>{
   clearTimeout(timer);const version=++generation,user=identity?.user.id;
   const current=()=>version===generation&&identity?.user.id===user&&!document.hidden;
   await Promise.allSettled([
-   discordWidgets&&api('/club/summary').then(data=>{if(!current())return;const voices=portal.querySelector('.ubd-voices'),master=portal.querySelector('.ubd-master');if(!voices||!master)return;
-    voices.replaceChildren();if(data.voice?.state==='live'&&data.voice.channels?.length){for(const c of data.voice.channels){const row=document.createElement('div');row.className='ubd-voice-row';const name=document.createElement('strong');name.textContent=c.name;row.append(name);const users=document.createElement('div');users.className='ubd-voice-members';for(const member of c.members){const item=document.createElement('span');item.append(image(member.avatar,'', 'ubd-avatar'),document.createTextNode(member.name));users.append(item);}row.append(users);voices.append(row);}}
-    else if(data.voice?.state==='empty'&&data.voice.last){const p=document.createElement('p');p.textContent='Teď je tu ticho. Poslední známý hovor: '+data.voice.last.name+' · '+new Date(data.voice.last.at*1000).toLocaleString('cs-CZ');voices.append(p);}
-    else empty(voices,data.voice?.state==='empty'?'Teď nikdo není v hovoru.':data.voice?.state==='collecting'?'Zatím sbíráme data.':'Stav hovoru teď není dostupný.');
-    renderMaster(master,data.master);
-   }).catch(()=>{if(!current())return;const note=portal.querySelector('.ubd-card-note');if(note)note.textContent='Pouze vybraný kanál · bez botů';for(const cls of ['.ubd-voices','.ubd-master']){const host=portal.querySelector(cls);if(host)empty(host,'Data teď nejsou dostupná. Zkus to později.');}}),
+   loadTextMaster(current),
    discordPhotos&&loadGallery(current)
   ]);
   if(current()&&(!location.hash||location.hash==='#'))timer=setTimeout(loadHome,45000);
