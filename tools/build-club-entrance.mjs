@@ -28,7 +28,7 @@ let start=app.indexOf('// Guest-only rendering.');
 if(start<0)start=app.indexOf('// Guest branding only.');if(start<0)start=app.indexOf('// Public copy only.');
 const end=app.indexOf('// Browser receives private profile data only after server authorization.',start);
 if(start<0||end<0)throw Error('Cannot locate entrance runtime boundaries; refusing to alter the portal.');
-app=app.slice(0,start)+fs.readFileSync(path.join(web,'entrance-runtime.js'),'utf8')+'\n'+fs.readFileSync(path.join(web,'clubhouse-runtime.js'),'utf8')+'\n'+fs.readFileSync(path.join(web,'portal-runtime.js'),'utf8');fs.writeFileSync(path.join(dist,'app.js'),app);
+app=app.slice(0,start)+['entrance-runtime.js','daily-draw.js','clubhouse-runtime.js','portal-runtime.js'].map(file=>fs.readFileSync(path.join(web,file),'utf8')).join('\n');fs.writeFileSync(path.join(dist,'app.js'),app);
 // Reuse existing delivery bundling, restricted to web/vercel.json. Never write root/Worker config.
 const delivery=fs.readFileSync(path.join(web,'../bot/build-delivery.mjs'),'utf8').replace("[path.join(web,'vercel.json'),path.join(web,'../vercel.json')]","[path.join(web,'vercel.json')]").replace("'rp-calendar','weather-studio'","'rp-calendar','weather-studio','clubhouse'");
 const {buildDelivery}=await import('data:text/javascript;base64,'+Buffer.from(delivery).toString('base64'));buildDelivery(web);

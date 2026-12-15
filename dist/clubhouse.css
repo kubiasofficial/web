@@ -141,3 +141,36 @@ body.ubd-app #portal.ubd-home{max-width:1360px;padding-top:12px}
  .ubd-home-footer>a span{display:none}
  .ubd-home-footer svg{width:18px;height:18px}
 }
+
+.daily-draw{position:relative;isolation:isolate;overflow:hidden;color:#f5ebff;font-family:Arial,sans-serif}
+.daily-draw *{box-sizing:border-box}
+.daily-draw button.draw-replay{margin-left:auto;display:grid;place-items:center;flex:none;padding:0;width:34px;height:34px;min-width:0;min-height:0;border-radius:50%;border:1px solid #bc80e251;background:#ba7bfc0c;color:#dab3f7;cursor:pointer;transition:background .15s,color .15s}
+.daily-draw button.draw-replay:hover,.daily-draw button.draw-replay:focus-visible{background:#a65eff33;color:#fff;outline:1px solid #c391fc}
+.draw-replay svg{width:18px;height:18px;display:block}
+.draw-playing .draw-replay svg{animation:ubdDrawRoll 1s linear infinite}
+.draw-line{display:flex;align-items:center;gap:18px;min-height:94px}
+.draw-holo{width:92px;height:94px;flex:none;position:relative;display:grid;justify-items:center;align-items:start;isolation:isolate}
+.draw-holo:after,.draw-holo:before{content:"";position:absolute;bottom:1px;width:86%;height:9px;border-radius:50%;border:1px solid #bb88fa;background:radial-gradient(ellipse,#f1dfff 0%,#b86fff88 30%,#843bfb22 75%);box-shadow:0 0 10px #b768fc88,0 3px 0 #361963;z-index:-1}
+.draw-holo:before{bottom:6px;border:none;height:54%;width:108%;background:linear-gradient(to top,#9b53ff88,transparent);clip-path:polygon(0 0,100% 0,79% 100%,21% 100%);border-radius:0;box-shadow:none}
+.draw-viewport{width:78px;height:78px;overflow:hidden;border:2px solid #dbb2ff;border-radius:50%;position:relative;background:#1a1025;box-shadow:0 0 17px #9d53ef57}
+.draw-viewport img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.draw-track{width:100%;height:100%}
+.draw-track img{max-width:none;max-height:none}
+.draw-copy{position:relative;flex:1;min-width:0;overflow-wrap:anywhere}
+.draw-copy strong,.draw-copy b{display:block;letter-spacing:normal}
+.draw-copy strong{font:600 21px/1.4 Arial,sans-serif}
+.draw-copy b{font:700 clamp(25px,2.52vw,37px)/1.16 Arial,sans-serif;color:#d4a6ff;text-shadow:0 0 20px #b34bf14d}
+.draw-copy p{margin:5px 0 0;font:14px/1.3 Arial,sans-serif;color:#c9b4d7}
+.draw-wait{display:none;position:absolute;inset:0;align-items:center;font:700 22px/1.2 Arial;color:#e3c9ff}
+.draw-playing .draw-wait{display:flex}
+.draw-playing .draw-result{visibility:hidden}
+.draw-playing .draw-viewport:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#cf99ff47 0 1px,transparent 1px 4px),linear-gradient(#833bec66,#c381ff33);box-shadow:inset 0 0 15px #b75aff}
+.draw-playing .draw-viewport:before{content:"";position:absolute;z-index:2;inset:0 0 auto;height:2px;box-shadow:0 0 8px 3px #cf91ff;background:white;animation:drawscan .62s linear infinite}
+.daily-draw .ubd-card-note{display:flex;align-items:center;gap:6px}
+.daily-draw .ubd-card-note svg{width:14px;height:14px}
+@keyframes ubdDrawRoll{to{transform:rotate(-360deg)}}
+@keyframes drawscan{to{transform:translateY(78px)}}
+@media(max-width:1050px){.draw-holo{width:72px;height:79px}.draw-viewport{width:64px;height:64px}.draw-copy b{font-size:clamp(22px,2.5vw,27px)}.draw-line{gap:14px}.draw-copy strong{font-size:18px}}
+@media(max-width:760px){.draw-line{min-height:84px}.draw-copy p{font-size:13px}.daily-draw button.draw-replay{width:31px;height:31px}.draw-holo{width:66px}.draw-copy b{font-size:clamp(19px,5.4vw,25px)}}
+@media(max-width:365px){.daily-draw h2{font-size:17px}.draw-line{gap:10px}.draw-copy b{font-size:18px}.draw-copy p{font-size:12px}.draw-holo{width:58px}.draw-viewport{width:56px;height:56px}}
+@media(prefers-reduced-motion:reduce){.daily-draw button.draw-replay{display:none}}

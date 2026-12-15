@@ -67,9 +67,9 @@ const Clubhouse=(()=>{
  }
  function discordPanels(){
   return `<div class="ubd-home-cards">
-   <section class="ubd-card" aria-labelledby="voice-heading">
-    <header>${icon('headphones')}<h2 id="voice-heading">Kdo je v hovoru</h2></header>
-    <div class="ubd-voices" aria-live="polite"><p class="ubd-empty">${discordWidgets?'Načítám hlasovky…':'Hlasové kanály zatím nejsou propojené s klubovnou.'}</p></div>
+   <section class="ubd-card daily-draw" aria-labelledby="draw-heading">
+    <header><h2 id="draw-heading">Denní los Ústavu</h2></header>
+    <p class="ubd-empty">Los zatím není k dispozici.</p>
    </section>
    <section class="ubd-card" aria-labelledby="master-heading">
     <header>${icon('mail')}<h2 id="master-heading">Největší Text Master</h2></header>
@@ -91,7 +91,7 @@ const Clubhouse=(()=>{
  }
  function empty(host,text){host.replaceChildren();const p=document.createElement('p');p.className='ubd-empty';p.textContent=text;host.append(p);}
  function renderMaster(host,data){
-  const note=portal.querySelector('.ubd-card-note');
+  const note=host.parentElement.querySelector('.ubd-card-note');
   note.textContent='Pouze vybraný kanál · bez botů';
   if(!data||data.state==='unavailable')return empty(host,'Přehled teď není dostupný.');
   if(data.state==='collecting')return empty(host,'Čekáme na první přepočet.');
@@ -208,6 +208,7 @@ const Clubhouse=(()=>{
   clearTimeout(timer);const version=++generation,user=identity?.user.id;
   const current=()=>version===generation&&identity?.user.id===user&&!document.hidden&&!portal.hidden&&(!location.hash||location.hash==='#');
   if(!current())return;
+  DailyDraw.show(portal.querySelector('.daily-draw'),identity);
   async function refreshMaster(){
    if(!current())return;
    await loadTextMaster(current);
