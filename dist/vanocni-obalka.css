@@ -24,3 +24,5 @@ header .ubd-bell[data-xmas-ready]{color:#ffe0a0} header .ubd-bell:not([data-xmas
 
 
 body.signed-in #portal .ubd-home-footer{display:none!important}
+
+.weather-pine-garland{display:none!important}

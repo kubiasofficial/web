@@ -1684,6 +1684,7 @@ const Clubhouse=(()=>{
   const note=host.parentElement.querySelector('.ubd-card-note');
   note.textContent='Pouze vybraný kanál · bez botů';
   if(!data||data.state==='unavailable')return empty(host,'Přehled teď není dostupný.');
+  if(data.state==='profile-unavailable'&&Number.isSafeInteger(data.total))return empty(host,'Výsledek je spočítaný: '+data.total+' zpráv. Profil vítěze se teď nenačetl.');
   if(data.state==='collecting')return empty(host,'Čekáme na první přepočet.');
   if(!['ready','empty'].includes(data.state)||!Number.isInteger(data.since)||!Number.isInteger(data.until)||
      data.until-data.since!==604800||data.state==='ready'&&(!data.leader?.name||!Number.isInteger(data.leader.count)||data.leader.count<1))
@@ -1787,7 +1788,7 @@ const Clubhouse=(()=>{
     if(grid.getAttribute('aria-busy')==='true')grid.setAttribute('aria-busy','false');
     // Reauthorize the list before retrying. Never overlap polls or poll a hidden tab.
     if(current()&&grid.isConnected){
-     const delay=retrySoon?4000:Math.max(4000,15000-(performance.now()-started));
+     const delay=retrySoon?4000:Math.max(4000,45000-(performance.now()-started));
      photoTimer=setTimeout(()=>loadGallery(current,retrySoon),delay);
     }
    }
