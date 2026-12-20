@@ -41,16 +41,23 @@ const couch=`<svg viewBox="0 0 400 225" aria-hidden="true"><defs>
  <rect x="35" y="120" width="330" height="52" rx="12" fill="url(#plum-seat)"/>
  <path d="M245 100L260 83L287 94L300 82L316 85L326 123H252Z" fill="#685191" stroke="#bf94e5"/>
  <g fill="#724364" stroke-width="1.8"><rect x="14" y="85" width="42" height="95" rx="18"/><rect x="344" y="85" width="42" height="95" rx="18"/></g></g></svg>`;
+export const sofaBack=`<svg class="r4-sofa-back" viewBox="0 0 400 225" aria-hidden="true">
+ <ellipse cx="198" cy="197" rx="188" ry="22" fill="#0c0812" opacity=".58"/>
+ <path d="M56 172l-7 29m300-29 7 29" stroke="#674356" stroke-width="15" stroke-linecap="round"/>
+ <path d="M50 119V74q0-30 30-30h239q30 0 30 30v45" fill="#694562" stroke="#a57795" stroke-width="4"/>
+ <rect x="22" y="95" width="356" height="88" rx="24" fill="#69445e" stroke="#b285a2" stroke-width="4"/>
+ <path d="M46 111H354M59 159H342" stroke="#98718d" stroke-width="2" opacity=".62"/><path d="M36 140v18m329-18v18" stroke="#53364c" stroke-width="5" stroke-linecap="round"/>
+ </svg>`;
 const arcade=`<svg viewBox="0 0 180 140" aria-hidden="true">
  <ellipse cx="90" cy="136" rx="87" ry="4" fill="#120b1a" opacity=".72"/>
  <path d="M25 117h9l-3 17h-6zM146 117h9v17h-6z" fill="#342638" stroke="#975f73" stroke-width="1.5"/>
  <path d="M84 72h12v10h19v5H65v-5h19z" fill="#4a3650" stroke="#976fad" stroke-width="1.5"/>
- <g stroke="#976fad" stroke-width="2"><rect x="28" y="4" width="124" height="74" rx="7" fill="#2b213a"/>
+ <g stroke="#976fad" stroke-width="2"><rect class="r4-arcade-old-frame" x="28" y="4" width="124" height="74" rx="7" fill="#2b213a"/>
  <rect class="r4-screen" x="35" y="11" width="110" height="57" rx="4" fill="#261c48" stroke="#6b4999" stroke-width="1"/>
  <rect x="17" y="86" width="146" height="36" rx="6" fill="#48334b" stroke="#775174"/>
  <path d="M90 86V119M48 102H61M119 102H132"/></g>
- <path d="M39 17H141M39 25H141M39 33H141M39 41H141M39 49H141M39 57H141" stroke="#b37ee9" opacity=".13"/>
- <text x="90" y="44" text-anchor="middle" font-size="11" font-family="Arial" font-weight="bold" fill="#d9b4f8">UBD ARCADE</text>
+ <path class="r4-arcade-old-frame" d="M39 17H141M39 25H141M39 33H141M39 41H141M39 49H141M39 57H141" stroke="#b37ee9" opacity=".13"/>
+ <text class="r4-arcade-old-frame" x="90" y="44" text-anchor="middle" font-size="11" font-family="Arial" font-weight="bold" fill="#d9b4f8">UBD ARCADE</text>
  <g class="r4-game" fill="#fff"><rect x="36" y="12" width="108" height="55" rx="4" fill="#553ab5"/>
  <path d="M90 13V66" stroke="#cda9ff" stroke-width="2" stroke-dasharray="3 4"/>
  <rect x="43" y="22" width="4" height="18" fill="#83fff1"/><rect x="133" y="38" width="4" height="18" fill="#ffc2ef"/>

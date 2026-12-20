@@ -3,7 +3,7 @@ import {makePhoto} from './room404-duo.mjs';
 import {roomSound} from './room404-sound.mjs';
 import {perform} from './room404-motion.mjs';
 import {character,options,sample,defaultFace} from './room404-art.mjs';
-import {skins,floor,selfie} from './room404-props.mjs';
+import {skins,floor,selfie,sofaBack} from './room404-props.mjs';
 if(!document.querySelector('link[data-room404]')){
  const style=document.createElement('link');
  style.rel='stylesheet';style.href=new URL('./room404.css',import.meta.url);style.dataset.room404='';
@@ -94,6 +94,7 @@ export async function open(root,api){
          <path d="M0 133H18v-22h33v13h14V94h29v39h25v-20h46v10h19V87h29v35h19v-14h28v26h24V98h49v24h27v38H0Z" fill="#252235"/>
          <path d="M23 118h10m40-15h14m-14 8h14m61 9h8m40-24h12m-12 9h12m91 1h10m7 0h9m-26 8h10m7 0h9" stroke="#efaf72" stroke-width="2" stroke-opacity=".7"/>
        </svg>
+       <div class="r4-snow" aria-hidden="true">${Array.from({length:22},(_,i)=>'<i style="--x:'+((i*37+7)%100)+'%;--y:'+((i*29+13)%98)+'%;--s:'+(2+(i*3)%4)+'px;--delay:-'+(i*.83)+'s;--speed:'+(4+(i*7)%7+i*.23)+'s"></i>').join('')}<span></span></div>
      </div>
      <svg class="r4-holiday-lights" viewBox="0 0 300 44" aria-hidden="true"><path d="M4 4Q150 54 296 4" fill="none" stroke="#485741" stroke-width="2"/><g fill="#ffd58d"><circle cx="16" cy="10" r="3"/><circle cx="53" cy="20" r="3"/><circle cx="90" cy="27" r="3"/><circle cx="130" cy="31" r="3"/><circle cx="170" cy="31" r="3"/><circle cx="210" cy="27" r="3"/><circle cx="247" cy="20" r="3"/><circle cx="284" cy="10" r="3"/></g></svg>
      <div class="r4-wall-shelf"><i></i><i></i><i></i><i></i></div>
@@ -102,17 +103,17 @@ export async function open(root,api){
    <div class="r4-number" data-decor="${items.decor}">Pokoj 404</div>
    <div class="r4-tiles" data-floor="${items.floor}">${floor}</div>
    <div class="r4-rug" aria-hidden="true"><i></i></div>
-   ${Object.entries(actions).map(([slot,action])=>`<button class="r4-object r4-${slot}" type="button" data-slot="${slot}" data-skin="${items[slot]}" aria-label="${action.label} · ${action.hint}">${skins[items[slot]]}<span>${action.label}<b> · ${action.hint}</b></span></button>`).join('')}
+   ${Object.entries(actions).map(([slot,action])=>`<button class="r4-object r4-${slot}" type="button" data-slot="${slot}" data-skin="${items[slot]}" aria-label="${action.label} · ${action.hint}">${skins[items[slot]]}${slot==='sofa'?sofaBack:''}<span>${action.label}<b> · ${action.hint}</b></span></button>`).join('')}
    <svg class="r4-holiday-tree" viewBox="0 0 120 165" aria-hidden="true"><ellipse cx="60" cy="154" rx="43" ry="7" fill="#170e1b" opacity=".65"/><path d="M50 132h20l-4 19H54Z" fill="#9e6751"/><path d="M60 14 29 60h14L21 92h15L12 133q48 19 96 0L84 92h15L77 60h14Z" fill="#365849" stroke="#769283" stroke-width="3"/><path d="m60 3 4 8 9 2-7 6 2 9-8-4-8 4 2-9-7-6 9-2Z" fill="#ffda91"/><g fill="#f0ba6c"><circle cx="45" cy="60" r="4"/><circle cx="73" cy="78" r="4"/><circle cx="37" cy="102" r="4"/><circle cx="83" cy="115" r="4"/></g><g fill="#c19cd5"><circle cx="69" cy="51" r="4"/><circle cx="52" cy="87" r="4"/><circle cx="57" cy="119" r="4"/></g></svg>
-   <button type="button" class="r4-tv-open" aria-label="Zapnout televizi"><span>📺 TV</span></button>
+   <div class="r4-tv-set"><div class="r4-tv-glass"><div class="r4-tv-pattern" aria-hidden="true"><i></i><i></i><b></b></div><div class="r4-tv-screen" hidden></div></div><button type="button" class="r4-tv-open" aria-label="Zapnout televizi"><span>📺 Zapnout TV</span></button></div>
    <div class="r4-fridge-picker" role="group" aria-label="Obsah ledničky" hidden>
     <button class="r4-shelf-pick r4-pick-burger" type="button" data-choice="feed" aria-label="Vzít burger"><span>Burger</span></button>
     <button class="r4-shelf-pick r4-pick-drink" type="button" data-choice="drink" aria-label="Vzít pití"><span>Pití</span></button>
     <button class="r4-fridge-close" type="button" aria-label="Zavřít ledničku">×</button>
    </div>
    <div class="r4-actor"><p aria-live="polite"></p><div class="r4-model"></div></div>
-   <section class="r4-tv" aria-label="Televize Pokoje 404" hidden><div class="r4-tv-top"><strong>Televize 404</strong><button class="r4-flat r4-tv-off" type="button">Vypnout TV</button></div><div class="r4-tv-remote"><button class="r4-flat" type="button" data-program="0" aria-pressed="false">1 · Gympl</button><button class="r4-flat" type="button" data-program="1" aria-pressed="false">2 · Instalatér z Tuchlovic</button></div><p role="status"></p><div class="r4-tv-screen" hidden></div><div class="r4-tv-controls"><button type="button" class="r4-flat r4-tv-toggle" disabled>Přehrát</button><label>Hlasitost TV <input type="range" min="0" max="100" step="1" value="55" aria-label="Hlasitost televize"></label><a target="_blank" rel="noopener noreferrer" hidden>Otevřít na YouTube ↗</a><button type="button" class="r4-flat r4-tv-arcade">Hrát na konzoli</button></div></section>
   </div>
+  <section class="r4-tv" aria-label="Televize Pokoje 404" hidden><div class="r4-tv-top"><strong>Televize 404</strong><button class="r4-flat r4-tv-off" type="button">Vypnout TV</button></div><div class="r4-tv-remote"><button class="r4-flat" type="button" data-program="0" aria-pressed="false">1 · Gympl</button><button class="r4-flat" type="button" data-program="1" aria-pressed="false">2 · Instalatér z Tuchlovic</button></div><p role="status"></p><div class="r4-tv-controls"><button type="button" class="r4-flat r4-tv-toggle" disabled>Přehrát</button><label>Hlasitost TV <input type="range" min="0" max="100" step="1" value="55" aria-label="Hlasitost televize"></label><a target="_blank" rel="noopener noreferrer" hidden>Otevřít na YouTube ↗</a><button type="button" class="r4-flat r4-tv-arcade">Hrát na konzoli</button></div></section>
   <div class="r4-under"><span>Klepni na ledničku, gauč nebo ovladač.</span>
   <button type="button" class="r4-flat r4-door-toggle">🚪 Dveře <small></small></button>
   <button type="button" class="r4-flat r4-style">Upravit vzhled</button>
@@ -129,7 +130,7 @@ export async function open(root,api){
   const tvPanel=$('.r4-tv'),tvButton=$('.r4-tv-open');
   function lightRoom(){const time=roomTime();scene.dataset.light=time.light;scene.dataset.festive=String(time.festive);}
   lightRoom();const lightTimer=setInterval(lightRoom,60000);
-  const tv=attachTV(tvPanel,{closed(){tvOn=false;delete scene.dataset.tv;tvButton.setAttribute('aria-expanded','false');queueIdle();},changed(){sound.stop();}});
+  const tv=attachTV(tvPanel,{screen:$('.r4-tv-screen'),closed(){tvOn=false;delete scene.dataset.tv;tvButton.setAttribute('aria-expanded','false');queueIdle();},changed(){sound.stop();}});
   tvButton.setAttribute('aria-expanded','false');
   tvButton.onclick=async()=>{
    if(pending||tvOpening)return;
@@ -345,7 +346,7 @@ export async function open(root,api){
    finally{pending=false;if(scene.isConnected)$('.r4-self').disabled=false;queueIdle();}
   };
   scene.onclick=interact;
-  scene.querySelector(".r4-tv-arcade").onclick=()=>interact({target:scene.querySelector(".r4-console")});
+  $(".r4-tv-arcade").onclick=()=>interact({target:scene.querySelector(".r4-console")});
   // No background process needed. Reconcile elapsed time after returning to an idle tab.
   let reading=false;
   async function refresh(){

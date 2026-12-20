@@ -251,12 +251,57 @@ body.ubd-app #portal:has(>.room404){margin:0 auto;max-width:1370px;padding:0 cla
  .r4-scene[data-tv=on] .r4-actor{left:40%;bottom:33%;transform:translateX(-50%) scale(.64)}
 }
 
-.room404 .r4-scene>.r4-tv:not([hidden]){position:absolute;z-index:9;right:2.5%;top:6%;width:53%;max-height:85%;overflow:auto;margin:0;transform-origin:100% 54%;box-shadow:0 12px 40px #110b26df;animation:r4-screen-open .22s ease-out both}
-@keyframes r4-screen-open{from{transform:scale(.88);opacity:.2}to{transform:scale(1);opacity:1}}
-.r4-scene>.r4-tv .r4-tv-screen{max-height:max(200px,min(36vh,30cqw));background:#0b0810}
-.r4-scene[data-tv=on] .r4-actor{left:43.5%;bottom:16%}
+
+/* Separate physical screen, rear-facing couch, and handheld remote. */
+.r4-scene{aspect-ratio:2}
+.r4-scene .r4-sofa{left:43%;top:51%;width:32%}
+.r4-scene .r4-console{left:80%;top:54%;width:16%}
+.r4-console :is(.r4-arcade-old-frame,.r4-screen,.r4-game){display:none}
+.r4-scene .r4-sofa>svg:first-child{visibility:visible}
+.r4-scene .r4-sofa .r4-sofa-back{display:none;pointer-events:none;position:absolute;inset:0}
+.r4-scene[data-tv=on] .r4-sofa,.r4-scene:is([data-phase=lie],[data-phase=sleep]) .r4-sofa{z-index:5}
+.r4-scene[data-tv=on] .r4-sofa>svg:first-child,.r4-scene:is([data-phase=lie],[data-phase=sleep]) .r4-sofa>svg:first-child{visibility:hidden}
+.r4-scene[data-tv=on] .r4-sofa .r4-sofa-back,.r4-scene:is([data-phase=lie],[data-phase=sleep]) .r4-sofa .r4-sofa-back{display:block}
+.r4-scene[data-tv=on] .r4-actor{left:57%;bottom:25%;transform:translateX(-50%) scale(.58);z-index:4}
+.r4-scene:is([data-tv=on],[data-phase=lie],[data-phase=sleep]) .r4-actor :is([data-layer=helmet],[data-layer=face],[data-layer=accessories]){visibility:hidden}
+.r4-scene:is([data-tv=on],[data-phase=lie],[data-phase=sleep]) .r4-actor [data-layer=helmet-back]{display:inline!important}
+.r4-scene[data-phase=sleep] .r4-actor{z-index:6}
+.r4-scene[data-festive=true] .r4-holiday-tree{left:24.6%;bottom:15%;width:16%;z-index:2}
+.r4-tv-set{position:absolute;z-index:3;top:15%;right:3.5%;width:max(220px,32%);height:max(218px,40%);border-radius:11px;box-shadow:0 10px 24px #100816a6,inset 0 0 0 2px #9167a4,inset 0 0 0 5px #342741;background:#191221;padding:8px}
+.r4-tv-glass{width:100%;height:100%;position:relative;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 42% 42%,#322344,#100e1c 78%)}
+.r4-tv-glass:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#c994ed07 0 1px,transparent 1px 5px);pointer-events:none}
+.room404 .r4-tv-set button.r4-tv-open{inset:0;width:100%;height:100%;border-radius:9px;padding:13px;border:0}
+.r4-tv-set .r4-tv-screen{position:absolute;inset:0;min-width:0;min-height:0;aspect-ratio:auto;background:#000;z-index:2}
+.r4-tv-set .r4-tv-screen[hidden]{display:none}
+.r4-tv-set .r4-tv-screen iframe{width:100%;height:100%;min-height:0}
+.r4-scene[data-tv=on] .r4-tv-set button.r4-tv-open{display:none}
+.r4-tv{width:min(700px,100%);margin:10px auto 6px;border-color:#9673ac;border-radius:16px;background:linear-gradient(135deg,#3b2a46,#211628);box-shadow:0 6px 15px #180f24a6}
+.r4-tv-top strong{letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.r4-tv-pattern{display:none;position:absolute;inset:14% 12%;border:2px solid #9777d2;background:#262346;border-radius:5px}
+.r4-scene[data-phase=play] .r4-tv-pattern{display:block}
+.r4-scene[data-phase=play] .r4-tv-open{visibility:hidden}
+.r4-tv-pattern:after{content:'';position:absolute;left:50%;height:100%;border-left:2px dashed #aa90db}
+.r4-tv-pattern i{position:absolute;left:9%;top:22%;width:4px;height:24%;background:#a5f2e7}
+.r4-tv-pattern i:nth-child(2){left:auto;right:9%;top:56%;background:#edb3df}
+.r4-tv-pattern b{width:7px;height:7px;position:absolute;top:35%;left:18%;border-radius:50%;background:#fff;animation:r4-room-ball .62s ease-in-out infinite alternate}
+@keyframes r4-room-ball{to{left:77%;top:64%}}
+.r4-snow{display:none;position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.r4-scene[data-festive=true] .r4-snow{display:block}
+.r4-snow span{position:absolute;inset:auto 0 0;height:20%;background:#e2ecfeae;clip-path:polygon(0 61%,11% 60%,22% 64%,34% 50%,43% 46%,59% 54%,68% 47%,81% 58%,93% 48%,100% 52%,100% 100%,0 100%)}
+.r4-snow i{position:absolute;left:var(--x);top:var(--y);height:var(--s);width:var(--s);border-radius:50%;background:#f1f7ff;opacity:.76;animation:r4-snow-drift var(--speed) var(--delay) linear infinite}
+@keyframes r4-snow-drift{0%{transform:translate(-9px,-110px);opacity:0}18%{opacity:.82}90%{opacity:.6}100%{transform:translate(20px,108px);opacity:0}}
 @media(max-width:760px){
- .room404 .r4-scene>.r4-tv:not([hidden]){left:3%;right:3%;top:5%;width:94%;max-height:87%;padding:8px;transform-origin:89% 52%}
- .room404 .r4-scene>.r4-tv .r4-flat{font-size:12px;padding:5px 8px;max-width:100%;white-space:normal}
- .r4-scene[data-tv=on] .r4-actor{left:40%;bottom:10%}
+ .r4-scene{aspect-ratio:.63}
+ .r4-tv-set{top:17%;width:max(216px,64%);height:218px;right:2%;padding:7px}
+ .r4-scene .r4-fridge{left:3%;top:38%;width:27%}
+ .r4-scene .r4-sofa{left:32%;top:68%;width:49%}
+ .r4-scene .r4-console{left:77%;top:55%;width:21%}
+ .r4-console span{top:103%}
+ .r4-scene[data-tv=on] .r4-actor{left:54%;bottom:20%;transform:translateX(-50%) scale(.62)}
+ .r4-scene[data-festive=true] .r4-holiday-tree{left:10%;bottom:9%;width:22%}
+ .r4-window{top:23%;left:5%;width:29%;height:30%}
+ .r4-scene[data-festive=true] .r4-holiday-lights{left:5%;top:20%;width:29%}
+ .r4-wall-lamp{display:none}
+ .r4-tv .r4-flat{font-size:12px;padding:5px 8px;white-space:normal}
+ .r4-scene[data-tv=on] .r4-under>span{display:none}
 }

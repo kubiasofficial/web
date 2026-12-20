@@ -62,7 +62,7 @@ export function character(pet,emotion='',{palette=suits[pet.face.suit]||suits.vi
  ${detail}</g>
  <g data-layer="accessories" transform="${at('chest')}"><rect x="-19" y="-11" width="38" height="22" rx="5" fill="#342042" stroke="#553269" stroke-width="2"/><text fill="#f3d9ff" font-family="Arial" font-size="10" font-weight="bold" text-anchor="middle" y="4">${badge}</text></g>
  <g data-layer="hands" fill="url(#${id}fabric)" stroke="${line}" stroke-width="5"><circle transform="${at('left')}" r="17"/><circle transform="${at('right')}" r="17"/></g>
- <g class="r4-head"><g data-layer="helmet">
+ <g class="r4-head"><g data-layer="helmet-back" style="display:none"><circle cx="100" cy="95" r="95" fill="#24132e"/><circle cx="100" cy="95" r="89" fill="url(#${id}fabric)" stroke="#b890d0" stroke-width="4"/><path d="M40 43Q29 88 43 127m117-84q11 45-3 84" fill="none" opacity=".55" stroke="#523366" stroke-width="6"/><path d="M70 128h60l-6 28H76z" fill="#2a1937" stroke="#b28dc6" stroke-width="3"/><path d="M85 140h30m-25 7h20" stroke="#9874af" stroke-width="2" stroke-linecap="round"/></g><g data-layer="helmet">
  <circle cx="100" cy="95" r="96" fill="#24132e"/><circle cx="100" cy="95" r="91" fill="#20132e" stroke="url(#${id}rim)" stroke-width="4.8"/>
  <circle cx="100" cy="95" r="80" fill="url(#${id}glass)" stroke="${glass[2]}" stroke-width="3.3"/>
  <path d="M35 70L37 65M43 57Q59 35 90 29" stroke="#e0b1f5" stroke-width="5.6" opacity=".36" fill="none"/>

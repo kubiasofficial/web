@@ -26,9 +26,9 @@ function youtube(){
  }).catch(e=>{loading=null;throw e;});
  return loading;
 }
-export function attachTV(panel,{closed=()=>{}, changed=()=>{}}={}){
+export function attachTV(panel,{screen,closed=()=>{}, changed=()=>{}}={}){
  let player,ticket=0,volume=55,watchdog;
- const remote=panel.querySelector('.r4-tv-remote'),view=panel.querySelector('.r4-tv-screen'),
+ const remote=panel.querySelector('.r4-tv-remote'),view=screen,
  status=panel.querySelector('[role=status]'),play=panel.querySelector('.r4-tv-toggle'),
  level=panel.querySelector('[type=range]'),external=panel.querySelector('a');
  try{const saved=localStorage.getItem('ubd.room404.tv.volume');if(saved!==null)volume=Math.max(0,Math.min(100,Number(saved)||0));}catch{}
@@ -82,7 +82,7 @@ export function attachTV(panel,{closed=()=>{}, changed=()=>{}}={}){
   if(!panel.hidden)return;
   panel.hidden=false;status.textContent='Vyber jeden ze dvou pořadů.';
   remote.querySelectorAll('[data-program]').forEach(el=>el.setAttribute('aria-pressed','false'));
-  panel.scrollIntoView({block:'nearest'});remote.querySelector('[data-program]').focus({preventScroll:true});
+  remote.querySelector('[data-program]').focus({preventScroll:true});
  }
  return {open,close,dispose(){++ticket;reset();}};
 }
