@@ -221,3 +221,32 @@ body.ubd-app #portal:has(>.room404){margin:0 auto;max-width:1370px;padding:0 cla
 .room404 .r4-base:hover{border-color:#f0d7ff;background:#493056}
 .r4-base .r4-pet{aspect-ratio:200/306;width:min(78%,125px);height:auto}
 .r4-base strong{font-size:clamp(11px,2.4vw,16px)}
+
+.r4-holiday-tree,.r4-holiday-lights,.r4-sun{display:none;pointer-events:none}
+.r4-scene[data-light=day] .r4-sky{fill:#899cba}
+.r4-scene[data-light=day] .r4-sun{display:inline}
+.r4-scene[data-light=day] :is(.r4-moon,.r4-stars){display:none}
+.r4-scene[data-festive=true] .r4-holiday-tree{display:block;position:absolute;left:2.5%;bottom:4%;width:10%}
+.r4-scene[data-festive=true] .r4-holiday-lights{display:block;position:absolute;left:32%;top:20%;width:30%;overflow:visible;filter:drop-shadow(0 0 4px #ffbd6b)}
+.room404 button.r4-tv-open{position:absolute;z-index:3;left:83.4%;top:39.6%;width:11.5%;height:13%;border:1px solid #d5abfc88;border-radius:7px;display:grid;align-items:end;justify-items:end;padding:4px;background:transparent}
+.r4-tv-open span{font-size:clamp(10px,1.1cqw,14px);border-radius:5px;background:#302149;color:#ffdcab;padding:3px 5px}
+.room404 button.r4-tv-open:is(:hover,[aria-expanded=true]){border-color:#e0c3ff;box-shadow:0 0 12px #b478ee77}
+.r4-scene[data-tv=on] .r4-actor{left:64%;bottom:16%;transform:translateX(-50%) scale(.70);transition:left .26s ease,bottom .26s ease,transform .26s ease}
+.r4-scene[data-tv=on] .r4-actor p{visibility:hidden}
+.r4-scene[data-tv=on] .r4-console .r4-screen{fill:#51437d}
+.r4-tv{width:min(100%,760px);margin:14px auto;padding:12px;border:1px solid #853fa6;border-radius:13px;background:#21172f;display:grid;gap:8px;color:#f6eeff}
+.r4-tv[hidden],.r4-tv [hidden]{display:none}
+.r4-tv-top,.r4-tv-controls,.r4-tv-remote{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.r4-tv-top strong{margin-right:auto}
+.room404 .r4-tv-remote [aria-pressed=true]{border-color:#f1c786;color:#ffe1ab}
+.r4-tv-screen{width:100%;height:auto;min-width:200px;min-height:200px;aspect-ratio:16/9}
+.r4-tv-screen iframe{display:block;width:100%;height:100%;min-height:200px;border:0;border-radius:8px}
+.r4-tv-controls label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.room404 .r4-tv-controls input{width:min(120px,33vw);accent-color:#c587ef}
+.room404 .r4-tv-controls a{color:#f4c8ff;font-size:13px;text-decoration:underline}
+@media(max-width:760px){
+ .r4-scene[data-festive=true] .r4-holiday-lights{left:31%;top:16%;width:30%}
+ .r4-scene[data-festive=true] .r4-holiday-tree{left:2%;bottom:6%;width:22%}
+ .room404 button.r4-tv-open{left:71.6%;top:49.5%;width:21%;height:6%}
+ .r4-scene[data-tv=on] .r4-actor{left:40%;bottom:33%;transform:translateX(-50%) scale(.64)}
+}

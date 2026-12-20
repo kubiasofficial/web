@@ -1,3 +1,4 @@
+import {attachTV,roomTime} from './room404-tv.mjs';
 import {makePhoto} from './room404-duo.mjs';
 import {roomSound} from './room404-sound.mjs';
 import {perform} from './room404-motion.mjs';
@@ -85,14 +86,16 @@ export async function open(root,api){
    <div class="r4-room-wall" aria-hidden="true">
      <div class="r4-window">
        <svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice">
-         <rect width="360" height="160" fill="#192139"/>
-         <circle cx="229" cy="38" r="15" fill="#f3cf92"/>
-         <path d="M22 30h2m32-10h2m62 24h2m44-20h2m32 26h2m110-22h2m25 33h2m-252 1h2" stroke="#e1cce9" stroke-width="2" stroke-linecap="round"/>
+         <rect class="r4-sky" width="360" height="160" fill="#192139"/>
+         <circle class="r4-sun" cx="98" cy="40" r="20" fill="#ffefb0"/>
+         <circle class="r4-moon" cx="229" cy="38" r="15" fill="#f3cf92"/>
+         <path class="r4-stars" d="M22 30h2m32-10h2m62 24h2m44-20h2m32 26h2m110-22h2m25 33h2m-252 1h2" stroke="#e1cce9" stroke-width="2" stroke-linecap="round"/>
          <path d="M0 119Q69 53 131 103T256 96Q303 68 360 112V160H0Z" fill="#3c354e"/>
          <path d="M0 133H18v-22h33v13h14V94h29v39h25v-20h46v10h19V87h29v35h19v-14h28v26h24V98h49v24h27v38H0Z" fill="#252235"/>
          <path d="M23 118h10m40-15h14m-14 8h14m61 9h8m40-24h12m-12 9h12m91 1h10m7 0h9m-26 8h10m7 0h9" stroke="#efaf72" stroke-width="2" stroke-opacity=".7"/>
        </svg>
      </div>
+     <svg class="r4-holiday-lights" viewBox="0 0 300 44" aria-hidden="true"><path d="M4 4Q150 54 296 4" fill="none" stroke="#485741" stroke-width="2"/><g fill="#ffd58d"><circle cx="16" cy="10" r="3"/><circle cx="53" cy="20" r="3"/><circle cx="90" cy="27" r="3"/><circle cx="130" cy="31" r="3"/><circle cx="170" cy="31" r="3"/><circle cx="210" cy="27" r="3"/><circle cx="247" cy="20" r="3"/><circle cx="284" cy="10" r="3"/></g></svg>
      <div class="r4-wall-shelf"><i></i><i></i><i></i><i></i></div>
      <div class="r4-wall-lamp"></div>
    </div>
@@ -100,6 +103,8 @@ export async function open(root,api){
    <div class="r4-tiles" data-floor="${items.floor}">${floor}</div>
    <div class="r4-rug" aria-hidden="true"><i></i></div>
    ${Object.entries(actions).map(([slot,action])=>`<button class="r4-object r4-${slot}" type="button" data-slot="${slot}" data-skin="${items[slot]}" aria-label="${action.label} · ${action.hint}">${skins[items[slot]]}<span>${action.label}<b> · ${action.hint}</b></span></button>`).join('')}
+   <svg class="r4-holiday-tree" viewBox="0 0 120 165" aria-hidden="true"><ellipse cx="60" cy="154" rx="43" ry="7" fill="#170e1b" opacity=".65"/><path d="M50 132h20l-4 19H54Z" fill="#9e6751"/><path d="M60 14 29 60h14L21 92h15L12 133q48 19 96 0L84 92h15L77 60h14Z" fill="#365849" stroke="#769283" stroke-width="3"/><path d="m60 3 4 8 9 2-7 6 2 9-8-4-8 4 2-9-7-6 9-2Z" fill="#ffda91"/><g fill="#f0ba6c"><circle cx="45" cy="60" r="4"/><circle cx="73" cy="78" r="4"/><circle cx="37" cy="102" r="4"/><circle cx="83" cy="115" r="4"/></g><g fill="#c19cd5"><circle cx="69" cy="51" r="4"/><circle cx="52" cy="87" r="4"/><circle cx="57" cy="119" r="4"/></g></svg>
+   <button type="button" class="r4-tv-open" aria-label="Zapnout televizi"><span>📺 TV</span></button>
    <div class="r4-fridge-picker" role="group" aria-label="Obsah ledničky" hidden>
     <button class="r4-shelf-pick r4-pick-burger" type="button" data-choice="feed" aria-label="Vzít burger"><span>Burger</span></button>
     <button class="r4-shelf-pick r4-pick-drink" type="button" data-choice="drink" aria-label="Vzít pití"><span>Pití</span></button>
@@ -107,6 +112,7 @@ export async function open(root,api){
    </div>
    <div class="r4-actor"><p aria-live="polite"></p><div class="r4-model"></div></div>
   </div>
+  <section class="r4-tv" aria-label="Televize Pokoje 404" hidden><div class="r4-tv-top"><strong>Televize 404</strong><button class="r4-flat r4-tv-off" type="button">Vypnout TV</button></div><div class="r4-tv-remote"><button class="r4-flat" type="button" data-program="0" aria-pressed="false">1 · Pelíšky</button><button class="r4-flat" type="button" data-program="1" aria-pressed="false">2 · Nejkrásnější hádanka</button></div><p role="status"></p><div class="r4-tv-screen" hidden></div><div class="r4-tv-controls"><button type="button" class="r4-flat r4-tv-toggle" disabled>Přehrát</button><label>Hlasitost TV <input type="range" min="0" max="100" step="1" value="55" aria-label="Hlasitost televize"></label><a target="_blank" rel="noopener noreferrer" hidden>Otevřít na YouTube ↗</a></div></section>
   <div class="r4-under"><span>Klepni na ledničku, gauč nebo ovladač.</span>
   <button type="button" class="r4-flat r4-door-toggle">🚪 Dveře <small></small></button>
   <button type="button" class="r4-flat r4-style">Upravit vzhled</button>
@@ -119,7 +125,19 @@ export async function open(root,api){
   $('aside strong').textContent=pet.name;
   const scene=$('.r4-scene'),bubble=$('.r4-actor p'),model=$('.r4-model'),dialog=$('.r4-photo'),door=$('.r4-door-panel'),duo=$('.r4-duo');
   const duoButton=$('.r4-duo-button');
-  let doorBusy=false,doorReading=false,visitId,visitPet,unread=0;
+  let doorBusy=false,doorReading=false,visitId,visitPet,unread=0,tvOpening=false,tvOn=false;
+  const tvPanel=$('.r4-tv'),tvButton=$('.r4-tv-open');
+  function lightRoom(){const time=roomTime();scene.dataset.light=time.light;scene.dataset.festive=String(time.festive);}
+  lightRoom();const lightTimer=setInterval(lightRoom,60000);
+  const tv=attachTV(tvPanel,{closed(){tvOn=false;delete scene.dataset.tv;tvButton.setAttribute('aria-expanded','false');queueIdle();},changed(){sound.stop();}});
+  tvButton.setAttribute('aria-expanded','false');
+  tvButton.onclick=async()=>{
+   if(pending||tvOpening)return;
+   if(tvOn){tv.close();tvButton.focus({preventScroll:true});return;}
+   tvOpening=true;tvOn=true;ambientLoop=false;clearTimeout(autoTimer);clearTimeout(reset);
+   try{const stopped=stopAuto();if(stopped)await stopped;if(!active()||!scene.isConnected)return;
+    scene.dataset.tv='on';tvButton.setAttribute('aria-expanded','true');tv.open();}finally{tvOpening=false;}
+  };
   const visitor=$('.r4-visitor');
   function updateSocial(next){
    if(!next)return;
@@ -167,10 +185,11 @@ export async function open(root,api){
    try{const state=await request();if(doorBusy||!scene.isConnected)return;const changed=JSON.stringify(social)!==JSON.stringify(state.social);updateSocial(state.social);if(changed&&door.open&&!door.querySelector('textarea')?.value)showDoor();}
    catch{/* Existing local room stays usable. */}finally{doorReading=false;}
   }
-  $('.r4-door-toggle').onclick=()=>{if(pending)return;ambientLoop=false;stopAuto();clearTimeout(autoTimer);showDoor();door.showModal();readDoor();};
+  $('.r4-door-toggle').onclick=()=>{if(pending)return;if(tvOn)tv.close();ambientLoop=false;stopAuto();clearTimeout(autoTimer);showDoor();door.showModal();readDoor();};
   $('.r4-style').onclick=()=>{if(!pending)creator(pet);};
   duoButton.onclick=async()=>{
    if(!visitPet||pending||duo.open)return;
+   if(tvOn)tv.close();
    ambientLoop=false;stopAuto();clearTimeout(autoTimer);
    const img=duo.querySelector('img'),link=duo.querySelector('a'),caption=duo.querySelector('p');
    const visit= social.visit.id;
@@ -230,6 +249,7 @@ export async function open(root,api){
    });
   }
   $('.r4-self').onclick=()=>{
+   if(tvOn)tv.close();
    ambientLoop=false;stopAuto();clearTimeout(autoTimer);
    if(!dialog.querySelector('.r4-selfie'))dialog.insertAdjacentHTML('beforeend',selfie(pet));
    dialog.showModal();
@@ -254,11 +274,11 @@ export async function open(root,api){
   }
   function queueIdle(delay=ambientLoop?5500:45000){
    clearTimeout(autoTimer);
-   if(active()&&!document.hidden&&!pending&&!autoRun&&!dialog.open&&!door.open&&!duo.open&&!reducedMotion.matches)
+   if(active()&&!document.hidden&&!pending&&!tvOn&&!autoRun&&!dialog.open&&!door.open&&!duo.open&&!reducedMotion.matches)
     autoTimer=setTimeout(startIdle,delay);
   }
   function startIdle(){
-   if(!active()||document.hidden||pending||autoRun||dialog.open||door.open||duo.open||reducedMotion.matches)return;
+   if(!active()||document.hidden||pending||tvOn||autoRun||dialog.open||door.open||duo.open||reducedMotion.matches)return;
    ambientLoop=true;
    const hobby=hobbies[autoIndex];autoIndex=(autoIndex+1)%hobbies.length;
    const controller=new AbortController();autoController=controller;
@@ -299,9 +319,10 @@ export async function open(root,api){
   scene.addEventListener('pointerdown',event=>{if(event.isTrusted)sound.unlock();},{passive:true});
   const interact=async event=>{
    const button=event.target.closest('button[data-slot]');
-   if(!button||pending)return;
+   if(!button||pending||tvOpening)return;
    const slot=button.dataset.slot,action=slot==='fridge'?{id:'fridge'}:actions[slot];
    if(!action)return;
+   if(tvOn)tv.close();
    sound.unlock();
    ambientLoop=false;
    const stopped=stopAuto();
@@ -338,7 +359,7 @@ export async function open(root,api){
   document.addEventListener('visibilitychange',refresh);
   const observer=new MutationObserver(()=>{
    if(!scene.isConnected||!active()){
-    dismissPicker?.();stopAuto();clearTimeout(autoTimer);sound.dispose();clearTimeout(reset);clearInterval(timer);clearInterval(doorTimer);observer.disconnect();
+    dismissPicker?.();stopAuto();clearTimeout(autoTimer);sound.dispose();clearTimeout(reset);clearInterval(timer);clearInterval(doorTimer);clearInterval(lightTimer);tv.dispose();observer.disconnect();
     for(const name of ['pointerdown','pointermove','keydown'])document.removeEventListener(name,onIdleInput,true);
     document.removeEventListener('visibilitychange',onVisibilityIdle);
     reducedMotion.removeEventListener('change',onMotionPreference);
