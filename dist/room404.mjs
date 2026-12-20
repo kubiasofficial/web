@@ -111,8 +111,8 @@ export async function open(root,api){
     <button class="r4-fridge-close" type="button" aria-label="Zavřít ledničku">×</button>
    </div>
    <div class="r4-actor"><p aria-live="polite"></p><div class="r4-model"></div></div>
+   <section class="r4-tv" aria-label="Televize Pokoje 404" hidden><div class="r4-tv-top"><strong>Televize 404</strong><button class="r4-flat r4-tv-off" type="button">Vypnout TV</button></div><div class="r4-tv-remote"><button class="r4-flat" type="button" data-program="0" aria-pressed="false">1 · Gympl</button><button class="r4-flat" type="button" data-program="1" aria-pressed="false">2 · Instalatér z Tuchlovic</button></div><p role="status"></p><div class="r4-tv-screen" hidden></div><div class="r4-tv-controls"><button type="button" class="r4-flat r4-tv-toggle" disabled>Přehrát</button><label>Hlasitost TV <input type="range" min="0" max="100" step="1" value="55" aria-label="Hlasitost televize"></label><a target="_blank" rel="noopener noreferrer" hidden>Otevřít na YouTube ↗</a><button type="button" class="r4-flat r4-tv-arcade">Hrát na konzoli</button></div></section>
   </div>
-  <section class="r4-tv" aria-label="Televize Pokoje 404" hidden><div class="r4-tv-top"><strong>Televize 404</strong><button class="r4-flat r4-tv-off" type="button">Vypnout TV</button></div><div class="r4-tv-remote"><button class="r4-flat" type="button" data-program="0" aria-pressed="false">1 · Pelíšky</button><button class="r4-flat" type="button" data-program="1" aria-pressed="false">2 · Nejkrásnější hádanka</button></div><p role="status"></p><div class="r4-tv-screen" hidden></div><div class="r4-tv-controls"><button type="button" class="r4-flat r4-tv-toggle" disabled>Přehrát</button><label>Hlasitost TV <input type="range" min="0" max="100" step="1" value="55" aria-label="Hlasitost televize"></label><a target="_blank" rel="noopener noreferrer" hidden>Otevřít na YouTube ↗</a></div></section>
   <div class="r4-under"><span>Klepni na ledničku, gauč nebo ovladač.</span>
   <button type="button" class="r4-flat r4-door-toggle">🚪 Dveře <small></small></button>
   <button type="button" class="r4-flat r4-style">Upravit vzhled</button>
@@ -345,6 +345,7 @@ export async function open(root,api){
    finally{pending=false;if(scene.isConnected)$('.r4-self').disabled=false;queueIdle();}
   };
   scene.onclick=interact;
+  scene.querySelector(".r4-tv-arcade").onclick=()=>interact({target:scene.querySelector(".r4-console")});
   // No background process needed. Reconcile elapsed time after returning to an idle tab.
   let reading=false;
   async function refresh(){

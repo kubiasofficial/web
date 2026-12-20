@@ -250,3 +250,13 @@ body.ubd-app #portal:has(>.room404){margin:0 auto;max-width:1370px;padding:0 cla
  .room404 button.r4-tv-open{left:71.6%;top:49.5%;width:21%;height:6%}
  .r4-scene[data-tv=on] .r4-actor{left:40%;bottom:33%;transform:translateX(-50%) scale(.64)}
 }
+
+.room404 .r4-scene>.r4-tv:not([hidden]){position:absolute;z-index:9;right:2.5%;top:6%;width:53%;max-height:85%;overflow:auto;margin:0;transform-origin:100% 54%;box-shadow:0 12px 40px #110b26df;animation:r4-screen-open .22s ease-out both}
+@keyframes r4-screen-open{from{transform:scale(.88);opacity:.2}to{transform:scale(1);opacity:1}}
+.r4-scene>.r4-tv .r4-tv-screen{max-height:max(200px,min(36vh,30cqw));background:#0b0810}
+.r4-scene[data-tv=on] .r4-actor{left:43.5%;bottom:16%}
+@media(max-width:760px){
+ .room404 .r4-scene>.r4-tv:not([hidden]){left:3%;right:3%;top:5%;width:94%;max-height:87%;padding:8px;transform-origin:89% 52%}
+ .room404 .r4-scene>.r4-tv .r4-flat{font-size:12px;padding:5px 8px;max-width:100%;white-space:normal}
+ .r4-scene[data-tv=on] .r4-actor{left:40%;bottom:10%}
+}

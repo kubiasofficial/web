@@ -1,7 +1,7 @@
 
 export const programs=[
- {id:'6QTieSQeNvE',name:'Pelíšky',start:80},
- {id:'RjDxCj5TnqM',name:'Nejkrásnější hádanka',start:0}
+ {id:'PSLjsHcbcJU',name:'Gympl',start:0},
+ {id:'T8l1AOcatPE',name:'Instalatér z Tuchlovic',start:0}
 ];
 const tz=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Prague',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23'});
 export function roomTime(now=new Date()){
