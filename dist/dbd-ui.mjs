@@ -3,7 +3,7 @@ import {catalog} from './dbd-catalog.mjs';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={survivor:'Přeživší',killer:'Killer',item:'Předměty',rotation:'Kdo jde na killera?'};
 const palette=['#643e72','#77414c','#3c5264','#4a3761','#73503c','#3e5b55','#60536b','#785d42'];
-const format=r=>[r.character||r.player,r.item,...(r.perks||[]),...(r.addons||[])].filter(Boolean).join(' · ');
+const format=r=>[r.character||r.player,r.item,...(r.addons||[])].filter(Boolean).join(' · ');
 function makeWheel(names,angle=0){
  if(!names.length)return '<div class="dbd-empty-wheel">Vyber si nejdřív postavy.</div>';
  const n=names.length,step=360/n;
@@ -24,7 +24,7 @@ export async function open(root,api,identity){
  const loadmap=()=>profile[custom?'customLoadouts':'loadouts'];
  const load=()=>selectedChar?(loadmap()[selectedChar]||=( {perks:[],items:[],addons:{}})):null;
  const role=()=>mode==='killer'?'killer':'survivor';
- const list=()=>mode==='rotation'?players.filter(p=>crew.includes(p.id)&&!(rotation.selected.length===crew.length&&crew.every(id=>rotation.selected.includes(id))&&rotation.used.length<crew.length&&rotation.used.includes(p.id))).map(p=>p.name):mode==='item'?(load()?.items||[]):(profile[role()]||[]).filter(c=>!build||(loadmap()[c]?.perks?.length>=4&&(role()==='killer'||loadmap()[c]?.items?.length)));
+ const list=()=>mode==='rotation'?players.filter(p=>crew.includes(p.id)&&!(rotation.selected.length===crew.length&&crew.every(id=>rotation.selected.includes(id))&&rotation.used.length<crew.length&&rotation.used.includes(p.id))).map(p=>p.name):mode==='item'?(load()?.items||[]):(profile[role()]||[]).filter(c=>!build||role()==='killer'||loadmap()[c]?.items?.length);
  function initChar(){if(!profile[role()].includes(selectedChar))selectedChar=profile[role()][0]||'';const l=load();if(mode==='killer')addonOwner=selectedChar;else if(!l?.items.includes(addonOwner))addonOwner=l?.items[0]||'';}
  const checkList=(options,checked,key)=>'<div class="dbd-check-list">'+options.filter(x=>x.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).map(x=>'<label><input type="checkbox" data-choice="'+key+'" value="'+esc(x)+'" '+(checked.includes(x)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('')+'</div>';
  function options(){
@@ -34,11 +34,11 @@ export async function open(root,api,identity){
  if(editing||mode==='item'){
  return '<h2>Výbava postavy</h2><button class="dbd-small" data-action="edit">'+(mode==='item'?'Vybrat přeživšího': 'Zpět k postavám')+'</button><label class="dbd-label">Postava<select data-select="character">'+chars.map(c=>'<option '+(c===selectedChar?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'+
  (!l?'<p>Nejdřív si vyber postavy v příslušném kole.</p>':'<label class="dbd-label">Režim<select data-select="custom"><option value="false" '+(!custom?'selected':'')+'>Veřejná hra / Bone Chill</option><option value="true" '+(custom?'selected':'')+'>Customky</option></select></label>'+
- '<input data-filter placeholder="Hledat perk, addon…" value="'+esc(filter)+'"><details '+(mode==='item'?'':'open')+'><summary>Perky ('+l.perks.length+')</summary>'+checkList(catalog.perks[role()],l.perks,'perks')+'</details>'+
+ '<input data-filter placeholder="Hledat předmět nebo addon…" value="'+esc(filter)+'">'+
  (role()==='survivor'?'<details open><summary>Předměty ('+l.items.length+')</summary>'+checkList(catalog.items,l.items,'items')+'</details><label class="dbd-label">Addony pro<select data-select="addon">'+l.items.map(c=>'<option '+(c===addonOwner?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>':'')+
  '<details open><summary>Addony ('+(l.addons[addonOwner]||[]).length+')</summary>'+checkList(catalog.addons[addonOwner]||[],l.addons[addonOwner]||[],'addons')+'</details>');
  }
- return '<h2>Moji '+(mode==='killer'?'killeři':'přeživší')+'</h2><p>Zaškrtni pouze postavy, které vlastníš.</p><input data-filter placeholder="Hledat postavu…" value="'+esc(filter)+'"><div class="dbd-tools"><strong>Vybráno '+chars.length+'</strong><button data-action="all">Vybrat vše</button><button data-action="none">Zrušit</button></div>'+checkList(catalog.characters[role()],chars,'characters')+'<button class="dbd-small" data-action="edit">Nastavit perky a addony</button>';
+ return '<h2>Moji '+(mode==='killer'?'killeři':'přeživší')+'</h2><p>Zaškrtni pouze postavy, které vlastníš.</p><input data-filter placeholder="Hledat postavu…" value="'+esc(filter)+'"><div class="dbd-tools"><strong>Vybráno '+chars.length+'</strong><button data-action="all">Vybrat vše</button><button data-action="none">Zrušit</button></div>'+checkList(catalog.characters[role()],chars,'characters')+'<button class="dbd-small" data-action="edit">Nastavit výbavu a addony</button>';
  }
  function render(preserve=false){
  if(!root.isConnected)return;const scrolls=preserve?[...root.querySelectorAll(".dbd-check-list")].map(x=>x.scrollTop):[],details=preserve?[...root.querySelectorAll("details")].map(x=>x.open):[];
@@ -46,7 +46,7 @@ export async function open(root,api,identity){
  '<div class="dbd-tabs">'+Object.entries(labels).map(([k,l])=>'<button data-mode="'+k+'" '+(mode===k?'aria-current="page"':'')+'>'+l+'</button>').join('')+'<button class="dbd-sound" data-action="sound">Zvuk: '+(sound?'zapnutý':'vypnutý')+'</button></div>'+
  '<div class="dbd-grid"><section class="dbd-panel dbd-game"><div class="dbd-panel-head"><div><h2>'+esc(mode==='rotation'?'Střídání killerů':mode==='item'?'Kolo předmětů':mode==='killer'?'Kolo killerů':'Kolo přeživších')+'</h2><p>'+ (mode==='rotation'?'Každý jednou, pak nové kolo.':'Losuje se pouze z tvých vybraných možností.')+'</p></div><span class="dbd-count">'+names.length+' položek</span></div>'+
  '<div class="dbd-wheel-shell"><div class="dbd-pointer"></div>'+makeWheel(names,angle)+'</div><button class="dbd-spin" data-action="spin" '+(busy||!names.length?'disabled':'')+'>'+(busy?'LOSOVÁNÍ…':'ZATOČIT KOLEM')+'</button>'+
- (mode==='killer'||mode==='survivor'?'<div class="dbd-build"><label><input type="checkbox" data-toggle="build" '+(build?'checked':'')+'> Celý build (4 perky + výbava)</label><select data-select="custom"><option value="false" '+(!custom?'selected':'')+'>Veřejná hra</option><option value="true" '+(custom?'selected':'')+'>Customky</option></select></div>':'')+
+ (mode==='killer'||mode==='survivor'?'<div class="dbd-build"><label><input type="checkbox" data-toggle="build" '+(build?'checked':'')+'> Vylosovat i výbavu / addony</label><select data-select="custom"><option value="false" '+(!custom?'selected':'')+'>Veřejná hra</option><option value="true" '+(custom?'selected':'')+'>Customky</option></select></div>':'')+
  '<p class="dbd-result" aria-live="polite">'+(error?esc(error):last?esc(format(last)):'')+'</p></section>'+
  '<aside><section class="dbd-panel dbd-settings">'+options()+(mode==='rotation'?'':'<button class="dbd-save" data-action="save" '+(dirty?'':'disabled')+'>'+(dirty?'Uložit výběr':'Výběr uložen')+'</button>')+'</section><section class="dbd-panel dbd-history"><h2>Průběh večera</h2><div class="dbd-history-list">'+(history.length?history.slice(0,12).map(h=>'<div><small>'+esc(h.display_name)+' · '+esc(labels[h.mode]||h.mode)+' · '+new Date(h.created_at).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Prague'})+'</small><strong>'+esc(format(h.result))+'</strong></div>').join(''):'<p>Zatím nikdo nelosoval.</p>')+'</div><button class="dbd-small" data-action="refresh">Obnovit historii</button></section></aside></div><p class="dbd-foot">Katalog názvů: FogIndex (MIT) · vlastní výběr, ne živý inventář DBD.</p>';if(preserve){[...root.querySelectorAll('details')].forEach((el,i)=>{if(details[i]!==undefined)el.open=details[i]});[...root.querySelectorAll('.dbd-check-list')].forEach((el,i)=>el.scrollTop=scrolls[i]||0);}
  }
