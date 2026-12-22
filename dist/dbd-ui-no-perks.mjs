@@ -19,8 +19,8 @@ function makeWheel(names,angle=0){
 export async function open(root,api,identity){
  const status=await api('/dbd/status');if(!root.isConnected)return;
  if(!status.access){root.innerHTML='<section class="dbd-locked"><span>VÁNOČNÍ VEČER ÚSTAVU</span><h1>Vánoční DBD ruleta</h1><p>🔒 Otevře se 24. 12.</p><p>Připrav se na Bone Chill nebo customky ve 22:00.</p><a href="#">Zpět domů</a></section>';return;}
- const [prof,hist,part]=await Promise.all([api('/dbd/profile'),api('/dbd/history'),api('/dbd/participants')]);if(!root.isConnected)return;
- let profile=prof.profile,history=hist.history,players=part.players,rotation=part.rotation,revision=part.revision,crew=[...rotation.selected],mode='killer',custom=false,build=false,editing=false,selectedChar='',addonOwner='',filter='',busy=false,dirty=false,sound=true,angle=0,last=null,error='';
+ const [prof,hist]=await Promise.all([api('/dbd/profile'),api('/dbd/history')]);if(!root.isConnected)return;
+ let profile=prof.profile,history=hist.history,players=[],rotation={selected:[],used:[]},revision=0,crew=[],mode='killer',custom=false,build=false,editing=false,selectedChar='',addonOwner='',filter='',busy=false,dirty=false,sound=true,angle=0,last=null,error='';
  const loadmap=()=>profile[custom?'customLoadouts':'loadouts'];
  const load=()=>selectedChar?(loadmap()[selectedChar]||=( {perks:[],items:[],addons:{}})):null;
  const role=()=>mode==='killer'?'killer':'survivor';
@@ -28,7 +28,7 @@ export async function open(root,api,identity){
  function initChar(){if(!profile[role()].includes(selectedChar))selectedChar=profile[role()][0]||'';const l=load();if(mode==='killer')addonOwner=selectedChar;else if(!l?.items.includes(addonOwner))addonOwner=l?.items[0]||'';}
  const checkList=(options,checked,key)=>'<div class="dbd-check-list">'+options.filter(x=>x.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).map(x=>'<label><input type="checkbox" data-choice="'+key+'" value="'+esc(x)+'" '+(checked.includes(x)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('')+'</div>';
  function options(){
- if(mode==='rotation')return '<h2>Účastníci customky</h2><p>Všichni s uloženým profilem a přístupem.</p><div class="dbd-check-list">'+players.map(p=>'<label><input type="checkbox" data-choice="crew" value="'+esc(p.id)+'" '+(crew.includes(p.id)?'checked':'')+'>'+esc(p.name)+'</label>').join('')+'</div><p>Vystřídáno '+rotation.used.length+' z '+crew.length+'</p>';
+ if(mode==='rotation')return '<h2>Účastníci customky</h2><p>Členové Discordu s povoleným přístupem. Vyber přítomné hráče.</p><div class="dbd-check-list">'+players.map(p=>'<label><input type="checkbox" data-choice="crew" value="'+esc(p.id)+'" '+(crew.includes(p.id)?'checked':'')+'>'+esc(p.name)+'</label>').join('')+'</div><p>Vystřídáno '+rotation.used.filter(id=>crew.includes(id)).length+' z '+crew.length+'</p><button class="dbd-small" data-action="refresh-crew">Obnovit seznam členů</button>';
  initChar();
  let chars=profile[role()],l=load();
  if(editing||mode==='item'){
@@ -58,24 +58,26 @@ export async function open(root,api,identity){
  if(checked&&!a.includes(val))a.push(val);else if(!checked&&a.includes(val))a.splice(a.indexOf(val),1);
  if(key!=='crew')dirty=true;angle=0;last=null;error='';
  }
+ async function refreshCrew(){const p=await api('/dbd/participants');players=p.players;rotation=p.rotation;revision=p.revision;crew=(crew.length?crew:rotation.selected).filter(id=>players.some(x=>x.id===id));}
  async function save(){if(!dirty)return;const data=await api('/dbd/profile',{method:'PUT',body:JSON.stringify(profile)});profile=data.profile;dirty=false;}
  function tone(){if(!sound)return;try{const ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(420,ac.currentTime);o.frequency.exponentialRampToValueAtTime(720,ac.currentTime+.12);g.gain.setValueAtTime(.035,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.26);o.onended=()=>ac.close()}catch{}}
  root.onchange=e=>{if(busy)return;const t=e.target;if(t.dataset.choice){setValues(t.dataset.choice,t.value,t.checked);render(true)}else if(t.dataset.toggle){build=t.checked;angle=0;render()}else if(t.dataset.select){if(t.dataset.select==='character'){selectedChar=t.value;addonOwner='';}else if(t.dataset.select==='addon')addonOwner=t.value;else custom=t.value==='true';angle=0;render()}};
  root.oninput=e=>{if(e.target.hasAttribute('data-filter')){const pos=e.target.selectionStart;filter=e.target.value;render(true);const i=root.querySelector('[data-filter]');i?.focus();i?.setSelectionRange(pos,pos)}};
  root.onclick=async e=>{
  const t=e.target.closest('button');if(!t||busy)return;
- if(t.dataset.mode){mode=t.dataset.mode;filter='';editing=false;last=null;error='';angle=0;initChar();render();return;}
+ if(t.dataset.mode){mode=t.dataset.mode;filter='';editing=false;last=null;error='';angle=0;initChar();render();if(mode==='rotation'){try{await refreshCrew();}catch(e){error=e.message;}if(mode==='rotation')render();}return;}
  const act=t.dataset.action;
  try{
  if(act==='sound'){sound=!sound;render();}
  if(act==='edit'){if(mode==='item'){mode='survivor';editing=false;}else editing=!editing;filter='';render();}
  if(act==='all'||act==='none'){profile[role()]=act==='all'?[...catalog.characters[role()]]:[];dirty=true;angle=0;render();}
- if(act==='save'){await save();const p=await api('/dbd/participants');players=p.players;rotation=p.rotation;revision=p.revision;render();}
- if(act==='refresh'){history=(await api('/dbd/history')).history;const p=await api('/dbd/participants');players=p.players;rotation=p.rotation;revision=p.revision;render()}
+ if(act==='save'){await save();render();}
+ if(act==='refresh'){history=(await api('/dbd/history')).history;if(mode==='rotation')await refreshCrew();render()}
+ if(act==='refresh-crew'){await refreshCrew();render()}
  if(act==='spin'){
-  busy=true;error='';last=null;await save();const ns=list();if(!ns.length)throw Error('Vyber dostupné možnosti.');render();
+  busy=true;error='';last=null;if(mode==='rotation'&&crew.length<2)throw Error('Vyber nejméně dva přítomné členy.');await save();const ns=list();if(!ns.length)throw Error('Vyber dostupné možnosti.');render();
   const response=await api('/dbd/roll',{method:'POST',body:JSON.stringify({mode,build,custom,character:selectedChar,players:crew,revision})});
-  if(!root.isConnected)return;const result=response.result,chosen=mode==='item'?result.item:mode==='rotation'?result.player:result.character,idx=ns.indexOf(chosen);
+  if(!root.isConnected)return;const result=response.result,chosen=mode==='item'?result.item:mode==='rotation'?result.player:result.character,idx=mode==='rotation'?players.filter(p=>crew.includes(p.id)&&!(rotation.selected.length===crew.length&&crew.every(id=>rotation.selected.includes(id))&&rotation.used.length<crew.length&&rotation.used.includes(p.id))).findIndex(p=>p.id===result.playerId):ns.indexOf(chosen);
   const target=360*Math.ceil(angle/360)+1800-(idx<0?0:idx*360/ns.length);
   const wheel=root.querySelector('.dbd-wheel');if(wheel){wheel.style.transition=matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'transform 3s cubic-bezier(.16,.7,.15,1)';wheel.style.transform='rotate('+target+'deg)';}
   await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?30:3050));if(!root.isConnected)return;
